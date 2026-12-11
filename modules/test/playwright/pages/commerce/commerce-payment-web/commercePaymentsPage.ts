@@ -5,9 +5,11 @@
 
 import {Locator, Page} from '@playwright/test';
 
+import {clickAndExpectToBeVisible} from '../../../utils/clickAndExpectToBeVisible';
 import {GlobalMenuPage} from '../../product-navigation-applications-menu/GlobalMenuPage';
 
 export class CommercePaymentsPage {
+	readonly actionsButton: (paymentId: number) => Locator;
 	readonly addCommentButton: Locator;
 	readonly amountInput: Locator;
 	readonly globalMenuPage: GlobalMenuPage;
@@ -15,22 +17,33 @@ export class CommercePaymentsPage {
 	readonly commentInput: Locator;
 	readonly commentSubmitButton: Locator;
 	readonly deliveryTitle: Locator;
+	readonly elementById: (id: string) => Locator;
 	readonly ercInput: Locator;
 	readonly ercModalOpenerButton: Locator;
 	readonly ercSubmitButton: Locator;
 	readonly headerDetailsTitle: Locator;
 	readonly instanceSettingsRefundReasonsLink: (reasonName: string) => Locator;
-	readonly makeRefundButton: Locator;
+	readonly makeRefundMenuItem: Locator;
 	readonly page: Page;
-	readonly paymentMakeRefundButton: (paymentId: number) => Locator;
-	readonly paymentViewButton: (paymentId: number) => Locator;
 	readonly reasonInput: Locator;
 	readonly relatedItemIdText: (relatedItemId: number) => Locator;
 	readonly saveButton: Locator;
 	readonly searchInput: Locator;
 	readonly submitButton: Locator;
+	readonly text: (text: string, exact?: boolean) => Locator;
+	readonly viewMenuItem: Locator;
 
 	constructor(page: Page) {
+		this.actionsButton = (paymentId: number) =>
+			page
+				.getByRole('row')
+				.filter({
+					has: page.getByRole('link', {
+						exact: true,
+						name: String(paymentId),
+					}),
+				})
+				.getByRole('button', {name: 'Actions'});
 		this.addCommentButton = page.getByRole('link', {
 			exact: true,
 			name: 'Add',
@@ -45,6 +58,7 @@ export class CommercePaymentsPage {
 			.locator('.modal-item-last')
 			.getByRole('button', {exact: true, name: 'Submit'});
 		this.deliveryTitle = page.getByText('Delivery', {exact: true});
+		this.elementById = (id: string) => page.locator(`[id="${id}"]`);
 		this.ercInput = page
 			.frameLocator('iframe[title="Edit External Reference Code"]')
 			.getByLabel('External Reference Code');
@@ -55,27 +69,10 @@ export class CommercePaymentsPage {
 		this.headerDetailsTitle = page.getByTestId('headerDetailsTitle');
 		this.instanceSettingsRefundReasonsLink = (nameReason: string) =>
 			page.getByRole('link', {exact: true, name: nameReason});
-		this.makeRefundButton = page.getByLabel('Make a Refund', {exact: true});
-		this.paymentMakeRefundButton = (paymentId: number) =>
-			page
-				.getByRole('row')
-				.filter({
-					has: page.getByRole('link', {
-						exact: true,
-						name: String(paymentId),
-					}),
-				})
-				.getByLabel('Make a Refund', {exact: true});
-		this.paymentViewButton = (paymentId: number) =>
-			page
-				.getByRole('row')
-				.filter({
-					has: page.getByRole('link', {
-						exact: true,
-						name: String(paymentId),
-					}),
-				})
-				.getByLabel('View', {exact: true});
+		this.makeRefundMenuItem = page.getByRole('menuitem', {
+			exact: true,
+			name: 'Make a Refund',
+		});
 		this.reasonInput = page.getByLabel('Reason');
 		this.relatedItemIdText = (relatedItemId: number) =>
 			page.getByText('#' + relatedItemId, {exact: true});
@@ -83,9 +80,31 @@ export class CommercePaymentsPage {
 		this.searchInput = page
 			.getByTestId('managementToolbar')
 			.getByRole('searchbox', {name: 'Search'});
+		this.text = (text: string, exact: boolean = true) =>
+			page.getByText(text, {exact});
+		this.viewMenuItem = page.getByRole('menuitem', {
+			exact: true,
+			name: 'View',
+		});
 	}
 
 	async goto() {
 		await this.globalMenuPage.goToCommerce('Payments');
+	}
+
+	async makeRefund(paymentId: number) {
+		await clickAndExpectToBeVisible({
+			autoClick: true,
+			target: this.makeRefundMenuItem,
+			trigger: this.actionsButton(paymentId),
+		});
+	}
+
+	async viewPayment(paymentId: number) {
+		await clickAndExpectToBeVisible({
+			autoClick: true,
+			target: this.viewMenuItem,
+			trigger: this.actionsButton(paymentId),
+		});
 	}
 }

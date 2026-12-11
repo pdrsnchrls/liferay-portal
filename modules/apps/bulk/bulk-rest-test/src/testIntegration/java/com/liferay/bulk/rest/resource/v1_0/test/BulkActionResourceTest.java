@@ -24,6 +24,7 @@ import com.liferay.bulk.rest.client.dto.v1_0.DuplicateObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.EditObjectCategoriesBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.EditObjectTagsBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.ExpireObjectBulkSelectionAction;
+import com.liferay.bulk.rest.client.dto.v1_0.GeneratePIMProductVariantsBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.PermissionObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.ResetPermissionObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.SelectionScope;
@@ -85,7 +86,6 @@ import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.WorkflowDefinitionLinkLocalServiceUtil;
 import com.liferay.portal.kernel.service.persistence.GroupUtil;
 import com.liferay.portal.kernel.test.constants.TestDataConstants;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -103,8 +103,8 @@ import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
+import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
-import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 import com.liferay.site.cms.site.initializer.util.CMSDefaultPermissionUtil;
@@ -138,10 +138,9 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE);
+	public static final PermissionCheckerMethodTestRule
+		permissionCheckerMethodTestRule =
+			PermissionCheckerMethodTestRule.INSTANCE;
 
 	@Before
 	@Override
@@ -168,6 +167,7 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 		_user = UserTestUtil.addUser();
 	}
 
+	@FeatureFlag("LPD-96666")
 	@Override
 	@Test
 	public void testPostBulkAction() throws Exception {
@@ -181,6 +181,7 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 		_testPostBulkActionWithTypeDeleteObjectEntry();
 		_testPostBulkActionWithTypeDuplicate();
 		_testPostBulkActionWithTypeExpire();
+		_testPostBulkActionWithTypeGeneratePIMProductVariants();
 		_testPostBulkActionWithTypeKeyword();
 		_testPostBulkActionWithTypePermission();
 		_testPostBulkActionWithTypePermissionSingleRole();
@@ -1511,6 +1512,65 @@ public class BulkActionResourceTest extends BaseBulkActionResourceTestCase {
 
 		Assert.assertEquals(
 			WorkflowConstants.STATUS_APPROVED, objectEntryFolder.getStatus());
+	}
+
+	private void _testPostBulkActionWithTypeGeneratePIMProductVariants()
+		throws Exception {
+
+		ObjectEntry objectEntry1 = ObjectEntryTestUtil.addObjectEntry(
+			_depotEntry1.getGroupId(), _cmsBasicWebContentObjectDefinition, 0,
+			_getObjectEntryValues());
+		ObjectEntry objectEntry2 = ObjectEntryTestUtil.addObjectEntry(
+			_depotEntry1.getGroupId(), _cmsBasicWebContentObjectDefinition, 0,
+			_getObjectEntryValues());
+
+		GeneratePIMProductVariantsBulkSelectionAction
+			generatePIMProductVariantsBulkSelectionAction =
+				new GeneratePIMProductVariantsBulkSelectionAction() {
+					{
+						setBulkActionItems(
+							_toBulkActionItems(
+								_cmsBasicWebContentObjectDefinition,
+								objectEntry1, objectEntry2));
+						setObjectFieldNames(
+							new String[] {RandomTestUtil.randomString()});
+						setType(
+							BulkAction.Type.
+								GENERATE_PIM_PRODUCT_VARIANTS_BULK_SELECTION_ACTION);
+					}
+				};
+
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.portal.vulcan.internal.jaxrs.exception.mapper." +
+					"WebApplicationExceptionMapper",
+				LoggerTestUtil.ERROR)) {
+
+			assertHttpResponseStatusCode(
+				400,
+				bulkActionResource.postBulkActionHttpResponse(
+					null, null, null, null, null, null, null, null,
+					generatePIMProductVariantsBulkSelectionAction));
+		}
+
+		generatePIMProductVariantsBulkSelectionAction.setBulkActionItems(
+			_toBulkActionItems(
+				_cmsBasicWebContentObjectDefinition, objectEntry1));
+
+		BulkActionTask bulkActionTask = bulkActionResource.postBulkAction(
+			null, null, null, null, null, null, null, null,
+			generatePIMProductVariantsBulkSelectionAction);
+
+		_waitForFinish(GetterUtil.getLong(bulkActionTask.getId()));
+
+		ObjectEntry bulkActionObjectEntry =
+			_objectEntryLocalService.getObjectEntry(bulkActionTask.getId());
+
+		Map<String, Serializable> values = bulkActionObjectEntry.getValues();
+
+		Assert.assertEquals(
+			1, GetterUtil.getInteger(values.get("numberOfFailedItems")));
+		Assert.assertEquals(
+			1, GetterUtil.getInteger(values.get("numberOfItems")));
 	}
 
 	private void _testPostBulkActionWithTypeKeyword() throws Exception {

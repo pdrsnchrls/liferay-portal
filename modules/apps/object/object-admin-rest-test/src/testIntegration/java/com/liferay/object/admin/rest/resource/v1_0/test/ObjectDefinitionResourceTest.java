@@ -52,7 +52,6 @@ import com.liferay.object.constants.ObjectValidationRuleConstants;
 import com.liferay.object.constants.ObjectValidationRuleSettingConstants;
 import com.liferay.object.model.ObjectEntry;
 import com.liferay.object.model.ObjectFolder;
-import com.liferay.object.service.ObjectActionLocalService;
 import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.object.service.ObjectEntryLocalService;
 import com.liferay.object.service.ObjectFieldLocalService;
@@ -77,9 +76,7 @@ import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
-import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
-import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.WorkflowDefinitionLinkLocalService;
 import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.TestInfo;
@@ -171,6 +168,7 @@ public class ObjectDefinitionResourceTest
 	public void testGetObjectDefinition() throws Exception {
 		_testGetObjectDefinition();
 		_testGetObjectDefinitionWithRootObjectDefinitionExternalReferenceCodes();
+		_testGetObjectDefinitionWithUnmodifiableSystemObjectDefinition();
 		_testGetObjectDefinitionWithWorkflowDefinitionLink();
 	}
 
@@ -1628,6 +1626,26 @@ public class ObjectDefinitionResourceTest
 		_assertWorkflowDefinitionLinks(
 			postObjectDefinition, workflowDefinitionLinks);
 
+		postObjectDefinition.setWorkflowDefinitionLinks(
+			(WorkflowDefinitionLink[])null);
+
+		postObjectDefinition = objectDefinitionResource.putObjectDefinition(
+			postObjectDefinition.getId(), postObjectDefinition);
+
+		_assertWorkflowDefinitionLinks(
+			postObjectDefinition, workflowDefinitionLinks);
+
+		workflowDefinitionLinks = new WorkflowDefinitionLink[0];
+
+		postObjectDefinition.setWorkflowDefinitionLinks(
+			workflowDefinitionLinks);
+
+		postObjectDefinition = objectDefinitionResource.putObjectDefinition(
+			postObjectDefinition.getId(), postObjectDefinition);
+
+		_assertWorkflowDefinitionLinks(
+			postObjectDefinition, workflowDefinitionLinks);
+
 		_objectDefinitionLocalService.deleteObjectDefinition(
 			postObjectDefinition.getId());
 
@@ -2878,6 +2896,32 @@ public class ObjectDefinitionResourceTest
 			objectDefinitionAA.getId());
 		objectDefinitionResource.deleteObjectDefinition(
 			objectDefinitionB.getId());
+	}
+
+	private void _testGetObjectDefinitionWithUnmodifiableSystemObjectDefinition()
+		throws Exception {
+
+		String name = ObjectDefinitionTestUtil.getRandomName();
+
+		com.liferay.object.model.ObjectDefinition
+			serviceBuilderObjectDefinition =
+				ObjectDefinitionTestUtil.addUnmodifiableSystemObjectDefinition(
+					null, TestPropsValues.getUserId(), name, null,
+					RandomTestUtil.randomLocaleStringMap(), name, null, null,
+					RandomTestUtil.randomLocaleStringMap(),
+					ObjectDefinitionConstants.SCOPE_COMPANY, null, 1,
+					Collections.emptyList());
+
+		ObjectDefinition objectDefinition =
+			objectDefinitionResource.getObjectDefinition(
+				serviceBuilderObjectDefinition.getObjectDefinitionId());
+
+		Assert.assertEquals(
+			serviceBuilderObjectDefinition.getExternalReferenceCode(),
+			objectDefinition.getExternalReferenceCode());
+
+		_objectDefinitionLocalService.deleteObjectDefinition(
+			serviceBuilderObjectDefinition);
 	}
 
 	@TestInfo("LPD-63538")
@@ -4371,9 +4415,6 @@ public class ObjectDefinitionResourceTest
 	private DepotEntryLocalService _depotEntryLocalService;
 
 	@Inject
-	private GroupLocalService _groupLocalService;
-
-	@Inject
 	private JSONFactory _jsonFactory;
 
 	@Inject
@@ -4381,9 +4422,6 @@ public class ObjectDefinitionResourceTest
 
 	@Inject
 	private ListTypeDefinitionLocalService _listTypeDefinitionLocalService;
-
-	@Inject
-	private ObjectActionLocalService _objectActionLocalService;
 
 	@Inject
 	private ObjectDefinitionLocalService _objectDefinitionLocalService;
@@ -4412,9 +4450,6 @@ public class ObjectDefinitionResourceTest
 
 	@Inject
 	private ResourcePermissionLocalService _resourcePermissionLocalService;
-
-	@Inject
-	private RoleLocalService _roleLocalService;
 
 	@Inject
 	private WorkflowDefinitionLinkLocalService

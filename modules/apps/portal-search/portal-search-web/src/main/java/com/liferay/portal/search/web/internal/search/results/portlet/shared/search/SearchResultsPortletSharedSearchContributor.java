@@ -41,6 +41,8 @@ import org.osgi.service.component.annotations.Reference;
 public class SearchResultsPortletSharedSearchContributor
 	implements PortletSharedSearchContributor {
 
+	public static final int FACET_SAMPLE_SIZE = 1000;
+
 	public static final int RESULT_COUNT_ACCURACY_LIMIT = 10000;
 
 	@Override
@@ -159,8 +161,13 @@ public class SearchResultsPortletSharedSearchContributor
 			searchResultsPortletInstanceConfiguration.
 				limitResultCountAccuracy()) {
 
+			searchContext.setAttribute(
+				SearchContextAttributes.
+					ATTRIBUTE_KEY_LIMIT_RESULT_COUNT_ACCURACY,
+				Boolean.TRUE);
+
 			searchRequestBuilder.facetSampleSize(
-				resultCountAccuracyLimit
+				FACET_SAMPLE_SIZE
 			).trackTotalHitsLimit(
 				resultCountAccuracyLimit
 			);

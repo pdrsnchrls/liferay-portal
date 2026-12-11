@@ -146,42 +146,6 @@
 				</licenses>
 			</library>
 			<library>
-				<file-name>com.liferay.click.to.chat.web.jar!jjwt-api.jar</file-name>
-				<version>0.11.2</version>
-				<project-name>JJWT :: API</project-name>
-				<project-url>https://github.com/jwtk/jjwt</project-url>
-				<licenses>
-					<license>
-						<license-name>Apache License, Version 2.0</license-name>
-						<license-url>http://www.apache.org/licenses/LICENSE-2.0</license-url>
-					</license>
-				</licenses>
-			</library>
-			<library>
-				<file-name>com.liferay.click.to.chat.web.jar!jjwt-impl.jar</file-name>
-				<version>0.11.2</version>
-				<project-name>JJWT :: Impl</project-name>
-				<project-url>https://github.com/jwtk/jjwt</project-url>
-				<licenses>
-					<license>
-						<license-name>Apache License, Version 2.0</license-name>
-						<license-url>http://www.apache.org/licenses/LICENSE-2.0</license-url>
-					</license>
-				</licenses>
-			</library>
-			<library>
-				<file-name>com.liferay.click.to.chat.web.jar!jjwt-jackson.jar</file-name>
-				<version>0.11.2</version>
-				<project-name>JJWT :: Extensions :: Jackson</project-name>
-				<project-url>https://github.com/jwtk/jjwt</project-url>
-				<licenses>
-					<license>
-						<license-name>Apache License, Version 2.0</license-name>
-						<license-url>http://www.apache.org/licenses/LICENSE-2.0</license-url>
-					</license>
-				</licenses>
-			</library>
-			<library>
 				<file-name>com.liferay.comment.sanitizer.jar!owasp-java-html-sanitizer.jar</file-name>
 				<version>20261110.1</version>
 				<project-name>OWASP Java HTML Sanitizer</project-name>
@@ -616,7 +580,7 @@
 				</licenses>
 			</library>
 			<library>
-				<file-name>com.liferay.diff.impl.jar!html5diff.jar</file-name>
+				<file-name>com.liferay.diff.api.jar!html5diff.jar</file-name>
 				<version>1.4.5</version>
 				<project-name>HTML5Diff</project-name>
 				<project-url>https://github.com/SchweizerischeBundesbahnen/html5diff</project-url>
@@ -628,7 +592,7 @@
 				</licenses>
 			</library>
 			<library>
-				<file-name>com.liferay.diff.impl.jar!java-diff.jar</file-name>
+				<file-name>com.liferay.diff.api.jar!java-diff.jar</file-name>
 				<version>1.1</version>
 				<project-name>Java Diff</project-name>
 				<project-url>http://incava.org/projects/java/java-diff/</project-url>
@@ -640,7 +604,7 @@
 				</licenses>
 			</library>
 			<library>
-				<file-name>com.liferay.diff.impl.jar!neko-htmlunit.jar</file-name>
+				<file-name>com.liferay.diff.api.jar!neko-htmlunit.jar</file-name>
 				<version>4.21.0</version>
 				<project-name>HtmlUnit NekoHtml</project-name>
 				<project-url>https://www.htmlunit.org</project-url>
