@@ -18,6 +18,7 @@ import com.liferay.object.field.setting.util.ObjectFieldSettingUtil;
 import com.liferay.object.model.ObjectField;
 import com.liferay.object.model.ObjectFieldSetting;
 import com.liferay.object.service.ObjectFieldSettingLocalService;
+import com.liferay.petra.function.UnsafeFunction;
 import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringPool;
 import com.liferay.petra.string.StringUtil;
@@ -31,7 +32,6 @@ import com.liferay.portal.kernel.util.Validator;
 
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -91,6 +91,48 @@ public abstract class BaseObjectFieldBusinessType
 		).build();
 	}
 
+	@Override
+	public void validateObjectFieldSettingsDefaultValue(
+			ObjectField objectField,
+			Map<String, String> objectFieldSettingsValuesMap)
+		throws PortalException {
+
+		ObjectFieldBusinessType.super.validateObjectFieldSettingsDefaultValue(
+			objectField, objectFieldSettingsValuesMap);
+
+		String defaultValue = objectFieldSettingsValuesMap.get(
+			ObjectFieldSettingConstants.NAME_DEFAULT_VALUE);
+
+		if (Validator.isNull(defaultValue)) {
+			return;
+		}
+
+		validateDefaultValue(
+			objectField, defaultValue, objectFieldSettingsValuesMap);
+	}
+
+	protected Map<String, Object> getLocalizedValues(
+			Long groupId, ObjectField objectField, Long userId,
+			Map<String, Object> values,
+			UnsafeFunction<Object, Object, PortalException> unsafeFunction)
+		throws PortalException {
+
+		Map<String, Object> localizedValues =
+			ObjectFieldBusinessType.super.getLocalizedValues(
+				groupId, objectField, userId, values);
+
+		if (localizedValues == null) {
+			return null;
+		}
+
+		for (Map.Entry<String, Object> entry : localizedValues.entrySet()) {
+			localizedValues.put(
+				entry.getKey(), unsafeFunction.apply(entry.getValue()));
+		}
+
+		return localizedValues;
+	}
+
 	protected Map<String, String> getObjectFieldSettingsValues(
 		List<ObjectFieldSetting> objectFieldSettings) {
 
@@ -124,6 +166,12 @@ public abstract class BaseObjectFieldBusinessType
 		}
 	}
 
+	protected void validateDefaultValue(
+			ObjectField objectField, String defaultValue,
+			Map<String, String> objectFieldSettingsValuesMap)
+		throws PortalException {
+	}
+
 	protected void validateMaxLength(
 			int maxLength, String objectFieldSettingName,
 			String objectFieldSettingValue)
@@ -143,18 +191,8 @@ public abstract class BaseObjectFieldBusinessType
 			Map<String, String> objectFieldSettingsValues)
 		throws PortalException {
 
-		for (String notAllowedObjectFieldSettingName :
-				new HashSet<>(notAllowedObjectFieldSettingNames)) {
-
-			if (objectFieldSettingsValues.containsKey(
-					notAllowedObjectFieldSettingName)) {
-
-				continue;
-			}
-
-			notAllowedObjectFieldSettingNames.remove(
-				notAllowedObjectFieldSettingName);
-		}
+		notAllowedObjectFieldSettingNames.retainAll(
+			objectFieldSettingsValues.keySet());
 
 		if (!notAllowedObjectFieldSettingNames.isEmpty()) {
 			throw new ObjectFieldSettingNameException.NotAllowedNames(

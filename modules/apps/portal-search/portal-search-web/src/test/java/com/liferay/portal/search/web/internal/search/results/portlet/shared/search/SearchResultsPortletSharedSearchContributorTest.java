@@ -9,23 +9,25 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.module.service.Snapshot;
+import com.liferay.portal.kernel.search.SearchContext;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
+import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.PropsValues;
+import com.liferay.portal.search.constants.SearchContextAttributes;
 import com.liferay.portal.search.engine.SearchEngineInformation;
-import com.liferay.portal.search.internal.legacy.searcher.SearchRequestBuilderImpl;
-import com.liferay.portal.search.internal.searcher.SearchRequestBuilderFactoryImpl;
 import com.liferay.portal.search.searcher.SearchRequest;
 import com.liferay.portal.search.searcher.SearchRequestBuilder;
 import com.liferay.portal.search.web.internal.search.results.configuration.SearchResultsPortletInstanceConfiguration;
 import com.liferay.portal.search.web.internal.search.results.portlet.SearchResultsPortletPreferences;
 import com.liferay.portal.search.web.portlet.shared.search.PortletSharedSearchSettings;
 import com.liferay.portal.test.rule.FeatureFlag;
-import com.liferay.portal.test.rule.FeatureFlags;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
 import jakarta.portlet.PortletPreferences;
+
+import java.util.function.Function;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -84,19 +86,52 @@ public class SearchResultsPortletSharedSearchContributorTest {
 		_testContribute(paginationDelta, String.valueOf(paginationDelta));
 	}
 
-	@FeatureFlags(
-		featureFlags = {
-			@FeatureFlag(enable = false, value = "LPD-64988"),
-			@FeatureFlag("LPD-98858")
-		}
-	)
+	@FeatureFlag("LPD-98858")
 	@Test
 	public void testContributeFacetSampleSizeWithMultipleWidgets() {
 		_testContributeFacetSampleSizeWithMultipleWidgets(false, true);
 		_testContributeFacetSampleSizeWithMultipleWidgets(true, false);
 	}
 
-	@FeatureFlag("LPD-64988")
+	@FeatureFlag("LPD-98858")
+	@Test
+	public void testContributeLimitResultCountAccuracyWithFederatedSearch() {
+		SearchRequestBuilder searchRequestBuilder =
+			_createSearchRequestBuilder();
+
+		PortletSharedSearchSettings portletSharedSearchSettings =
+			_createPortletSharedSearchSettings(
+				null, null, searchRequestBuilder);
+
+		String federatedSearchKey = RandomTestUtil.randomString();
+		PortletPreferences portletPreferences = Mockito.mock(
+			PortletPreferences.class);
+
+		Mockito.doReturn(
+			federatedSearchKey
+		).when(
+			portletPreferences
+		).getValue(
+			SearchResultsPortletPreferences.PREFERENCE_KEY_FEDERATED_SEARCH_KEY,
+			StringPool.BLANK
+		);
+
+		Mockito.doReturn(
+			portletPreferences
+		).when(
+			portletSharedSearchSettings
+		).getPortletPreferences();
+
+		_contribute(
+			true, RandomTestUtil.randomInt(), portletSharedSearchSettings);
+
+		Assert.assertFalse(_isLimitResultCountAccuracy(searchRequestBuilder));
+		Assert.assertTrue(
+			_isLimitResultCountAccuracy(
+				searchRequestBuilder.getFederatedSearchRequestBuilder(
+					federatedSearchKey)));
+	}
+
 	@Test
 	public void testContributeMaximumSearchDepth() {
 		_testContributeMaximumSearchDepth(80, 10, 90, "5");
@@ -105,13 +140,6 @@ public class SearchResultsPortletSharedSearchContributorTest {
 		_testContributeMaximumSearchDepth(80, 20, 100, "6");
 	}
 
-	@FeatureFlag(enable = false, value = "LPD-64988")
-	@Test
-	public void testContributeMaximumSearchDepthWhenFeatureFlagIsDisabled() {
-		_testContributeMaximumSearchDepth(100, 20, 100, "6");
-	}
-
-	@FeatureFlag("LPD-64988")
 	@Test
 	public void testContributeMaximumSearchDepthWithFederatedSearch() {
 		SearchRequestBuilder searchRequestBuilder =
@@ -163,7 +191,6 @@ public class SearchResultsPortletSharedSearchContributorTest {
 			Integer.valueOf(5), federatedSearchRequest.getSize());
 	}
 
-	@FeatureFlag("LPD-64988")
 	@Test
 	public void testContributeMaximumSearchDepthWithIndexMaxResultWindow() {
 		_indexMaxResultWindow = 90;
@@ -176,25 +203,10 @@ public class SearchResultsPortletSharedSearchContributorTest {
 		_testContributeMaximumSearchDepth(80, 10, 90, "5");
 	}
 
-	@FeatureFlag("LPD-64988")
 	@Test
 	public void testContributeMaximumSearchDepthWithMultipleWidgets() {
 		_testContributeMaximumSearchDepthWithMultipleWidgets(40, 10, 100, 50);
 		_testContributeMaximumSearchDepthWithMultipleWidgets(40, 10, 50, 100);
-	}
-
-	@FeatureFlags(
-		featureFlags = {
-			@FeatureFlag(enable = false, value = "LPD-64988"),
-			@FeatureFlag("LPD-98858")
-		}
-	)
-	@Test
-	public void testContributeTrackTotalHitsLimit() {
-		_testContributeTrackTotalHitsLimit(
-			10000, true, RandomTestUtil.randomInt());
-		_testContributeTrackTotalHitsLimit(
-			null, false, RandomTestUtil.randomInt());
 	}
 
 	@FeatureFlag(enable = false, value = "LPD-98858")
@@ -206,9 +218,7 @@ public class SearchResultsPortletSharedSearchContributorTest {
 			null, true, RandomTestUtil.randomInt());
 	}
 
-	@FeatureFlags(
-		featureFlags = {@FeatureFlag("LPD-64988"), @FeatureFlag("LPD-98858")}
-	)
+	@FeatureFlag("LPD-98858")
 	@Test
 	public void testContributeTrackTotalHitsLimitWithIndexMaxResultWindow() {
 		_indexMaxResultWindow = 50;
@@ -222,9 +232,7 @@ public class SearchResultsPortletSharedSearchContributorTest {
 		_testContributeTrackTotalHitsLimit(100, true, 100);
 	}
 
-	@FeatureFlags(
-		featureFlags = {@FeatureFlag("LPD-64988"), @FeatureFlag("LPD-98858")}
-	)
+	@FeatureFlag("LPD-98858")
 	@Test
 	public void testContributeTrackTotalHitsLimitWithMaximumSearchDepth() {
 		_testContributeTrackTotalHitsLimit(100, true, 100);
@@ -233,9 +241,7 @@ public class SearchResultsPortletSharedSearchContributorTest {
 		_testContributeTrackTotalHitsLimit(null, false, 100);
 	}
 
-	@FeatureFlags(
-		featureFlags = {@FeatureFlag("LPD-64988"), @FeatureFlag("LPD-98858")}
-	)
+	@FeatureFlag("LPD-98858")
 	@Test
 	public void testContributeTrackTotalHitsLimitWithMultipleWidgets() {
 		_testContributeTrackTotalHitsLimitWithMultipleWidgets(100, 200);
@@ -369,8 +375,19 @@ public class SearchResultsPortletSharedSearchContributorTest {
 	}
 
 	private SearchRequestBuilder _createSearchRequestBuilder() {
-		return new SearchRequestBuilderImpl(
-			new SearchRequestBuilderFactoryImpl());
+		return new SearchRequestBuilder();
+	}
+
+	private boolean _isLimitResultCountAccuracy(
+		SearchRequestBuilder searchRequestBuilder) {
+
+		SearchContext searchContext = searchRequestBuilder.withSearchContextGet(
+			Function.identity());
+
+		return GetterUtil.getBoolean(
+			searchContext.getAttribute(
+				SearchContextAttributes.
+					ATTRIBUTE_KEY_LIMIT_RESULT_COUNT_ACCURACY));
 	}
 
 	private void _testContribute(
@@ -401,20 +418,22 @@ public class SearchResultsPortletSharedSearchContributorTest {
 			_createSearchRequestBuilder();
 
 		_contribute(
-			limitResultCountAccuracy1, RandomTestUtil.randomInt(),
+			limitResultCountAccuracy1, 100,
 			_createPortletSharedSearchSettings(
 				null, null, searchRequestBuilder));
 		_contribute(
-			limitResultCountAccuracy2, RandomTestUtil.randomInt(),
+			limitResultCountAccuracy2, 100,
 			_createPortletSharedSearchSettings(
 				null, null, searchRequestBuilder));
 
 		SearchRequest searchRequest = searchRequestBuilder.build();
 
 		Assert.assertEquals(
-			Integer.valueOf(10000), searchRequest.getFacetSampleSize());
+			Integer.valueOf(
+				SearchResultsPortletSharedSearchContributor.FACET_SAMPLE_SIZE),
+			searchRequest.getFacetSampleSize());
 		Assert.assertEquals(
-			Integer.valueOf(10000), searchRequest.getTrackTotalHitsLimit());
+			Integer.valueOf(100), searchRequest.getTrackTotalHitsLimit());
 	}
 
 	private void _testContributeMaximumSearchDepth(
@@ -469,16 +488,30 @@ public class SearchResultsPortletSharedSearchContributorTest {
 		Integer expectedTrackTotalHitsLimit, boolean limitResultCountAccuracy,
 		int maximumSearchDepth) {
 
+		SearchRequestBuilder searchRequestBuilder =
+			_createSearchRequestBuilder();
+
 		SearchRequest searchRequest = _buildSearchRequest(
 			limitResultCountAccuracy, maximumSearchDepth,
 			_createPortletSharedSearchSettings(
-				null, null, _createSearchRequestBuilder()));
+				null, null, searchRequestBuilder));
+
+		Integer expectedFacetSampleSize = null;
+
+		if (expectedTrackTotalHitsLimit != null) {
+			expectedFacetSampleSize =
+				SearchResultsPortletSharedSearchContributor.FACET_SAMPLE_SIZE;
+		}
 
 		Assert.assertEquals(
-			expectedTrackTotalHitsLimit, searchRequest.getFacetSampleSize());
+			expectedFacetSampleSize, searchRequest.getFacetSampleSize());
 		Assert.assertEquals(
 			expectedTrackTotalHitsLimit,
 			searchRequest.getTrackTotalHitsLimit());
+
+		Assert.assertEquals(
+			expectedTrackTotalHitsLimit != null,
+			_isLimitResultCountAccuracy(searchRequestBuilder));
 	}
 
 	private void _testContributeTrackTotalHitsLimitWithMultipleWidgets(
@@ -499,7 +532,9 @@ public class SearchResultsPortletSharedSearchContributorTest {
 		SearchRequest searchRequest = searchRequestBuilder.build();
 
 		Assert.assertEquals(
-			Integer.valueOf(100), searchRequest.getFacetSampleSize());
+			Integer.valueOf(
+				SearchResultsPortletSharedSearchContributor.FACET_SAMPLE_SIZE),
+			searchRequest.getFacetSampleSize());
 		Assert.assertEquals(
 			Integer.valueOf(100), searchRequest.getTrackTotalHitsLimit());
 	}

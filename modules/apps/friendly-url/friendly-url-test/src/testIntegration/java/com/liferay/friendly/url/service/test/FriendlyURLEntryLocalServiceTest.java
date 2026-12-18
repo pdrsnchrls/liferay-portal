@@ -6,11 +6,9 @@
 package com.liferay.friendly.url.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
-import com.liferay.asset.entry.rel.service.AssetEntryAssetCategoryRelLocalService;
 import com.liferay.asset.kernel.model.AssetCategory;
 import com.liferay.asset.kernel.model.AssetVocabulary;
 import com.liferay.asset.kernel.service.AssetCategoryLocalService;
-import com.liferay.asset.kernel.service.AssetEntryLocalService;
 import com.liferay.asset.kernel.service.AssetVocabularyLocalService;
 import com.liferay.asset.test.util.AssetTestUtil;
 import com.liferay.change.tracking.model.CTCollection;
@@ -259,7 +257,7 @@ public class FriendlyURLEntryLocalServiceTest {
 				HashMapBuilder.put(
 					_language.getLanguageId(LocaleUtil.US), "url-title-en"
 				).put(
-					_language.getLanguageId(new Locale("es", "ES")),
+					_language.getLanguageId(Locale.of("es", "ES")),
 					"url-title-es"
 				).build(),
 				serviceContext);
@@ -271,7 +269,7 @@ public class FriendlyURLEntryLocalServiceTest {
 		Assert.assertEquals(
 			"cat1-es/cat2-es/url-title-es",
 			friendlyURLEntry.getCategorizedUrlTitle(
-				_language.getLanguageId(new Locale("es", "ES"))));
+				_language.getLanguageId(Locale.of("es", "ES"))));
 	}
 
 	@Test(expected = FriendlyURLCategoryException.class)
@@ -364,7 +362,7 @@ public class FriendlyURLEntryLocalServiceTest {
 		Assert.assertEquals(
 			"cat1-es/cat2-es/url-title-en",
 			friendlyURLEntry.getCategorizedUrlTitle(
-				_language.getLanguageId(new Locale("es", "ES"))));
+				_language.getLanguageId(Locale.of("es", "ES"))));
 	}
 
 	@Test
@@ -610,10 +608,6 @@ public class FriendlyURLEntryLocalServiceTest {
 			_friendlyURLEntryLocalService.getMainFriendlyURLEntryUrlTitlesMap(
 				classNameId, new long[] {classPK});
 
-		Assert.assertEquals(
-			Collections.singleton(classPK),
-			friendlyURLEntryUrlTitlesMap.keySet());
-
 		FriendlyURLEntryUrlTitles friendlyURLEntryUrlTitles =
 			friendlyURLEntryUrlTitlesMap.get(classPK);
 
@@ -629,6 +623,10 @@ public class FriendlyURLEntryLocalServiceTest {
 
 		_assertFriendlyURLEntryUrlTitles(
 			classNameId, classPK, friendlyURLEntryUrlTitles);
+
+		Assert.assertEquals(
+			Collections.singleton(classPK),
+			friendlyURLEntryUrlTitlesMap.keySet());
 	}
 
 	@Test
@@ -694,15 +692,15 @@ public class FriendlyURLEntryLocalServiceTest {
 			_friendlyURLEntryLocalService.getMainFriendlyURLEntryUrlTitlesMap(
 				classNameId, classPKs);
 
-		Assert.assertEquals(
-			SetUtil.fromArray(new long[] {classPK1, classPK2}),
-			friendlyURLEntryUrlTitlesMap.keySet());
-
 		FriendlyURLEntryUrlTitles friendlyURLEntryUrlTitles =
 			friendlyURLEntryUrlTitlesMap.get(classPK1);
 
 		Assert.assertEquals(
 			"url-title-1-en", friendlyURLEntryUrlTitles.getUrlTitle("en_US"));
+
+		Assert.assertEquals(
+			SetUtil.fromArray(new long[] {classPK1, classPK2}),
+			friendlyURLEntryUrlTitlesMap.keySet());
 
 		_friendlyURLEntryLocalService.updateFriendlyURLEntryLocalization(
 			friendlyURLEntry, "en_US", "url-title-3-en");
@@ -719,9 +717,6 @@ public class FriendlyURLEntryLocalServiceTest {
 		friendlyURLEntryUrlTitlesMap =
 			_friendlyURLEntryLocalService.getMainFriendlyURLEntryUrlTitlesMap(
 				classNameId, classPKs);
-
-		Assert.assertEquals(
-			SetUtil.fromArray(classPKs), friendlyURLEntryUrlTitlesMap.keySet());
 
 		friendlyURLEntryUrlTitles = friendlyURLEntryUrlTitlesMap.get(classPK1);
 
@@ -746,6 +741,9 @@ public class FriendlyURLEntryLocalServiceTest {
 
 		_assertFriendlyURLEntryUrlTitles(
 			classNameId, classPK3, friendlyURLEntryUrlTitles);
+
+		Assert.assertEquals(
+			SetUtil.fromArray(classPKs), friendlyURLEntryUrlTitlesMap.keySet());
 	}
 
 	@Test
@@ -1130,7 +1128,7 @@ public class FriendlyURLEntryLocalServiceTest {
 			HashMapBuilder.put(
 				LocaleUtil.US, "cat1-en"
 			).put(
-				new Locale("es", "ES"), "cat1-es"
+				Locale.of("es", "ES"), "cat1-es"
 			).build(),
 			new HashMap<>(), assetVocabulary.getVocabularyId(), false, null,
 			serviceContext);
@@ -1139,7 +1137,7 @@ public class FriendlyURLEntryLocalServiceTest {
 			HashMapBuilder.put(
 				LocaleUtil.US, "cat2-en"
 			).put(
-				new Locale("es", "ES"), "cat2-es"
+				Locale.of("es", "ES"), "cat2-es"
 			).build(),
 			new HashMap<>(), assetVocabulary.getVocabularyId(), false, null,
 			serviceContext);
@@ -1240,10 +1238,6 @@ public class FriendlyURLEntryLocalServiceTest {
 							RandomTestUtil.randomLong()
 						});
 
-			Assert.assertEquals(
-				SetUtil.fromArray(new long[] {classPK1, classPK2, classPK3}),
-				friendlyURLEntryUrlTitlesMap.keySet());
-
 			FriendlyURLEntryUrlTitles friendlyURLEntryUrlTitles =
 				friendlyURLEntryUrlTitlesMap.get(classPK1);
 
@@ -1278,15 +1272,15 @@ public class FriendlyURLEntryLocalServiceTest {
 			_assertFriendlyURLEntryUrlTitles(
 				classNameId1, classPK3, friendlyURLEntryUrlTitles);
 
+			Assert.assertEquals(
+				SetUtil.fromArray(new long[] {classPK1, classPK2, classPK3}),
+				friendlyURLEntryUrlTitlesMap.keySet());
+
 			friendlyURLEntryUrlTitlesMap =
 				_friendlyURLEntryLocalService.
 					getMainFriendlyURLEntryUrlTitlesMap(
 						classNameId2,
 						new long[] {classPK1, classPK2, classPK3});
-
-			Assert.assertEquals(
-				Collections.singleton(classPK1),
-				friendlyURLEntryUrlTitlesMap.keySet());
 
 			friendlyURLEntryUrlTitles = friendlyURLEntryUrlTitlesMap.get(
 				classPK1);
@@ -1297,6 +1291,10 @@ public class FriendlyURLEntryLocalServiceTest {
 
 			_assertFriendlyURLEntryUrlTitles(
 				classNameId2, classPK1, friendlyURLEntryUrlTitles);
+
+			Assert.assertEquals(
+				Collections.singleton(classPK1),
+				friendlyURLEntryUrlTitlesMap.keySet());
 		}
 		finally {
 			_friendlyURLEntryLocalService.deleteGroupFriendlyURLEntries(
@@ -1308,13 +1306,6 @@ public class FriendlyURLEntryLocalServiceTest {
 
 	@Inject
 	private AssetCategoryLocalService _assetCategoryLocalService;
-
-	@Inject
-	private AssetEntryAssetCategoryRelLocalService
-		_assetEntryAssetCategoryRelLocalService;
-
-	@Inject
-	private AssetEntryLocalService _assetEntryLocalService;
 
 	private AssetVocabulary _assetVocabulary;
 

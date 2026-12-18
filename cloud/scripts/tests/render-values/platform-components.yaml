@@ -3,16 +3,25 @@ accessControl:
         -   10.0.0.0/16
         -   203.0.113.0/24
     enabled: true
+argoWorkflows:
+    gateway:
+        enabled: true
+        hostname: workflows.liferay.render
+        sso:
+            enabled: true
+            externalSecretKey: liferay-render-workflows-sso
+            issuer: https://idp.liferay.render
+            rbac:
+                admin: >-
+                    'Admins' in groups
+                runner: >-
+                    'Runners' in groups
+                viewer: "true"
 argocd:
     gateway:
         enabled: true
         hostname: argocd.liferay.render
-clusterSecretStores:
-    liferay-render-secret-store:
-        spec:
-            provider:
-                azurekv:
-                    vaultUrl: https://liferay-render.vault.azure.net
+clusterSecretStoreName: liferay-render-secret-store
 deploymentContext:
     deploymentName: liferay-render
 gitops:
@@ -29,5 +38,6 @@ liferay:
     targetRevision: 1.0.0
 networkPolicy:
     apiServerSources:
-        -   ipBlock:
-                cidr: 10.0.0.0/16
+        kubernetes-endpoints:
+            -   ipBlock:
+                    cidr: 10.0.0.0/16

@@ -152,6 +152,8 @@ public abstract class BulkAction implements Cloneable, Serializable {
 		EXPIRE_OBJECT_BULK_SELECTION_ACTION("ExpireObjectBulkSelectionAction"),
 		EDIT_OBJECT_TAGS_BULK_SELECTION_ACTION(
 			"EditObjectTagsBulkSelectionAction"),
+		GENERATE_PIM_PRODUCT_VARIANTS_BULK_SELECTION_ACTION(
+			"GeneratePIMProductVariantsBulkSelectionAction"),
 		MOVE_OBJECT_BULK_SELECTION_ACTION("MoveObjectBulkSelectionAction"),
 		PERMISSION_OBJECT_BULK_SELECTION_ACTION(
 			"PermissionObjectBulkSelectionAction"),
@@ -162,6 +164,10 @@ public abstract class BulkAction implements Cloneable, Serializable {
 		STATUS_OBJECT_BULK_SELECTION_ACTION("StatusObjectBulkSelectionAction"),
 		EDIT_OBJECT_CATEGORIES_BULK_SELECTION_ACTION(
 			"EditObjectCategoriesBulkSelectionAction"),
+		SUBSCRIBE_OBJECT_BULK_SELECTION_ACTION(
+			"SubscribeObjectBulkSelectionAction"),
+		UNSUBSCRIBE_OBJECT_BULK_SELECTION_ACTION(
+			"UnsubscribeObjectBulkSelectionAction"),
 		UPDATE_EXPIRATION_DATE_OBJECT_BULK_SELECTION_ACTION(
 			"UpdateExpirationDateObjectBulkSelectionAction"),
 		UPDATE_OBJECT_VALUES_BULK_SELECTION_ACTION(
@@ -199,4 +205,4 @@ public abstract class BulkAction implements Cloneable, Serializable {
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:1771176345
+// LIFERAY-REST-BUILDER-HASH:918634850

@@ -1,17 +1,14 @@
 import FieldDropDown from '../FieldDropDown';
 import mockStore from 'test/mock-store';
 import React from 'react';
-import {act, cleanup, render} from '@testing-library/react';
+import {render} from '@testing-library/react';
 import {Map} from 'immutable';
-import {MemoryRouter} from 'react-router-dom';
 import {MockedProvider} from '@apollo/client/testing';
 import {Provider} from 'react-redux';
 
 const DefaultWrapper = ({children}) => (
 	<Provider store={mockStore()}>
-		<MemoryRouter>
-			<MockedProvider>{children}</MockedProvider>
-		</MemoryRouter>
+		<MockedProvider>{children}</MockedProvider>
 	</Provider>
 );
 
@@ -26,8 +23,6 @@ const DefaultComponent = props => (
 );
 
 describe('FieldDropDown', () => {
-	afterEach(cleanup);
-
 	it('should render', () => {
 		const {container} = render(
 			<DefaultWrapper>
@@ -35,9 +30,7 @@ describe('FieldDropDown', () => {
 			</DefaultWrapper>
 		);
 
-		act(() => {
-			jest.advanceTimersByTime(250);
-		});
+		jest.advanceTimersByTime(250);
 
 		expect(container).toMatchSnapshot();
 	});
@@ -49,9 +42,7 @@ describe('FieldDropDown', () => {
 			</DefaultWrapper>
 		);
 
-		act(() => {
-			jest.advanceTimersByTime(250);
-		});
+		jest.advanceTimersByTime(250);
 
 		expect(getByText('FOO BAR')).toBeInTheDocument();
 	});
@@ -65,9 +56,7 @@ describe('FieldDropDown', () => {
 			</DefaultWrapper>
 		);
 
-		act(() => {
-			jest.advanceTimersByTime(250);
-		});
+		jest.advanceTimersByTime(250);
 
 		expect(getByText('foo')).toBeInTheDocument();
 		expect(getByText('450')).toBeInTheDocument();

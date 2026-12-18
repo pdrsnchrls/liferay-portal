@@ -37,7 +37,6 @@ import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ResourceActionLocalService;
 import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
 import com.liferay.portal.kernel.service.RoleLocalService;
-import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.JAXRSWhiteboardTestUtil;
@@ -243,6 +242,7 @@ public abstract class BaseOrderResourceTestCase {
 		order.setShippingDiscountAmountFormatted(regex);
 		order.setShippingDiscountWithTaxAmountFormatted(regex);
 		order.setShippingMethod(regex);
+		order.setShippingMethodExternalReferenceCode(regex);
 		order.setShippingOption(regex);
 		order.setShippingWithTaxAmountFormatted(regex);
 		order.setSubtotalDiscountAmountFormatted(regex);
@@ -292,6 +292,8 @@ public abstract class BaseOrderResourceTestCase {
 		Assert.assertEquals(
 			regex, order.getShippingDiscountWithTaxAmountFormatted());
 		Assert.assertEquals(regex, order.getShippingMethod());
+		Assert.assertEquals(
+			regex, order.getShippingMethodExternalReferenceCode());
 		Assert.assertEquals(regex, order.getShippingOption());
 		Assert.assertEquals(regex, order.getShippingWithTaxAmountFormatted());
 		Assert.assertEquals(regex, order.getSubtotalDiscountAmountFormatted());
@@ -1778,6 +1780,14 @@ public abstract class BaseOrderResourceTestCase {
 	protected void assertValid(Order order) throws Exception {
 		boolean valid = true;
 
+		if (order.getDateCreated() == null) {
+			valid = false;
+		}
+
+		if (order.getDateModified() == null) {
+			valid = false;
+		}
+
 		if (order.getId() == null) {
 			valid = false;
 		}
@@ -1900,6 +1910,14 @@ public abstract class BaseOrderResourceTestCase {
 
 			if (Objects.equals("createDate", additionalAssertFieldName)) {
 				if (order.getCreateDate() == null) {
+					valid = false;
+				}
+
+				continue;
+			}
+
+			if (Objects.equals("creator", additionalAssertFieldName)) {
+				if (order.getCreator() == null) {
 					valid = false;
 				}
 
@@ -2382,6 +2400,17 @@ public abstract class BaseOrderResourceTestCase {
 
 			if (Objects.equals("shippingMethod", additionalAssertFieldName)) {
 				if (order.getShippingMethod() == null) {
+					valid = false;
+				}
+
+				continue;
+			}
+
+			if (Objects.equals(
+					"shippingMethodExternalReferenceCode",
+					additionalAssertFieldName)) {
+
+				if (order.getShippingMethodExternalReferenceCode() == null) {
 					valid = false;
 				}
 
@@ -3154,6 +3183,16 @@ public abstract class BaseOrderResourceTestCase {
 				continue;
 			}
 
+			if (Objects.equals("creator", additionalAssertFieldName)) {
+				if (!Objects.deepEquals(
+						order1.getCreator(), order2.getCreator())) {
+
+					return false;
+				}
+
+				continue;
+			}
+
 			if (Objects.equals(
 					"creatorEmailAddress", additionalAssertFieldName)) {
 
@@ -3205,6 +3244,26 @@ public abstract class BaseOrderResourceTestCase {
 				if (!equals(
 						(Map)order1.getCustomFields(),
 						(Map)order2.getCustomFields())) {
+
+					return false;
+				}
+
+				continue;
+			}
+
+			if (Objects.equals("dateCreated", additionalAssertFieldName)) {
+				if (!Objects.deepEquals(
+						order1.getDateCreated(), order2.getDateCreated())) {
+
+					return false;
+				}
+
+				continue;
+			}
+
+			if (Objects.equals("dateModified", additionalAssertFieldName)) {
+				if (!Objects.deepEquals(
+						order1.getDateModified(), order2.getDateModified())) {
 
 					return false;
 				}
@@ -3772,6 +3831,20 @@ public abstract class BaseOrderResourceTestCase {
 				if (!Objects.deepEquals(
 						order1.getShippingMethod(),
 						order2.getShippingMethod())) {
+
+					return false;
+				}
+
+				continue;
+			}
+
+			if (Objects.equals(
+					"shippingMethodExternalReferenceCode",
+					additionalAssertFieldName)) {
+
+				if (!Objects.deepEquals(
+						order1.getShippingMethodExternalReferenceCode(),
+						order2.getShippingMethodExternalReferenceCode())) {
 
 					return false;
 				}
@@ -4848,6 +4921,11 @@ public abstract class BaseOrderResourceTestCase {
 			return sb.toString();
 		}
 
+		if (entityFieldName.equals("creator")) {
+			throw new IllegalArgumentException(
+				"Invalid entity field " + entityFieldName);
+		}
+
 		if (entityFieldName.equals("creatorEmailAddress")) {
 			Object object = order.getCreatorEmailAddress();
 
@@ -4994,6 +5072,64 @@ public abstract class BaseOrderResourceTestCase {
 		if (entityFieldName.equals("customFields")) {
 			throw new IllegalArgumentException(
 				"Invalid entity field " + entityFieldName);
+		}
+
+		if (entityFieldName.equals("dateCreated")) {
+			if (operator.equals("between")) {
+				Date date = order.getDateCreated();
+
+				sb = new StringBundler();
+
+				sb.append("(");
+				sb.append(entityFieldName);
+				sb.append(" gt ");
+				sb.append(_format.format(date.getTime() - (2 * Time.SECOND)));
+				sb.append(" and ");
+				sb.append(entityFieldName);
+				sb.append(" lt ");
+				sb.append(_format.format(date.getTime() + (2 * Time.SECOND)));
+				sb.append(")");
+			}
+			else {
+				sb.append(entityFieldName);
+
+				sb.append(" ");
+				sb.append(operator);
+				sb.append(" ");
+
+				sb.append(_format.format(order.getDateCreated()));
+			}
+
+			return sb.toString();
+		}
+
+		if (entityFieldName.equals("dateModified")) {
+			if (operator.equals("between")) {
+				Date date = order.getDateModified();
+
+				sb = new StringBundler();
+
+				sb.append("(");
+				sb.append(entityFieldName);
+				sb.append(" gt ");
+				sb.append(_format.format(date.getTime() - (2 * Time.SECOND)));
+				sb.append(" and ");
+				sb.append(entityFieldName);
+				sb.append(" lt ");
+				sb.append(_format.format(date.getTime() + (2 * Time.SECOND)));
+				sb.append(")");
+			}
+			else {
+				sb.append(entityFieldName);
+
+				sb.append(" ");
+				sb.append(operator);
+				sb.append(" ");
+
+				sb.append(_format.format(order.getDateModified()));
+			}
+
+			return sb.toString();
 		}
 
 		if (entityFieldName.equals("deliveryTermDescription")) {
@@ -6031,6 +6167,52 @@ public abstract class BaseOrderResourceTestCase {
 			return sb.toString();
 		}
 
+		if (entityFieldName.equals("shippingMethodExternalReferenceCode")) {
+			Object object = order.getShippingMethodExternalReferenceCode();
+
+			String value = String.valueOf(object);
+
+			if (operator.equals("contains")) {
+				sb = new StringBundler();
+
+				sb.append("contains(");
+				sb.append(entityFieldName);
+				sb.append(",'");
+
+				if ((object != null) && (value.length() > 2)) {
+					sb.append(value.substring(1, value.length() - 1));
+				}
+				else {
+					sb.append(value);
+				}
+
+				sb.append("')");
+			}
+			else if (operator.equals("startswith")) {
+				sb = new StringBundler();
+
+				sb.append("startswith(");
+				sb.append(entityFieldName);
+				sb.append(",'");
+
+				if ((object != null) && (value.length() > 1)) {
+					sb.append(value.substring(0, value.length() - 1));
+				}
+				else {
+					sb.append(value);
+				}
+
+				sb.append("')");
+			}
+			else {
+				sb.append("'");
+				sb.append(value);
+				sb.append("'");
+			}
+
+			return sb.toString();
+		}
+
 		if (entityFieldName.equals("shippingOption")) {
 			Object object = order.getShippingOption();
 
@@ -6852,6 +7034,8 @@ public abstract class BaseOrderResourceTestCase {
 				currencyExternalReferenceCode = StringUtil.toLowerCase(
 					RandomTestUtil.randomString());
 				currencyId = RandomTestUtil.randomLong();
+				dateCreated = RandomTestUtil.nextDate();
+				dateModified = RandomTestUtil.nextDate();
 				deliveryTermDescription = StringUtil.toLowerCase(
 					RandomTestUtil.randomString());
 				deliveryTermExternalReferenceCode = StringUtil.toLowerCase(
@@ -6898,6 +7082,8 @@ public abstract class BaseOrderResourceTestCase {
 				shippingDiscountWithTaxAmountFormatted = StringUtil.toLowerCase(
 					RandomTestUtil.randomString());
 				shippingMethod = StringUtil.toLowerCase(
+					RandomTestUtil.randomString());
+				shippingMethodExternalReferenceCode = StringUtil.toLowerCase(
 					RandomTestUtil.randomString());
 				shippingOption = StringUtil.toLowerCase(
 					RandomTestUtil.randomString());
@@ -7194,11 +7380,8 @@ public abstract class BaseOrderResourceTestCase {
 	private ScopeChecker _scopeChecker;
 
 	@Inject
-	private UserLocalService _userLocalService;
-
-	@Inject
 	private VulcanCRUDItemDelegateBuilderRegistry
 		_vulcanCRUDItemDelegateBuilderRegistry;
 
 }
-// LIFERAY-REST-BUILDER-HASH:-1630133042
+// LIFERAY-REST-BUILDER-HASH:-999909450

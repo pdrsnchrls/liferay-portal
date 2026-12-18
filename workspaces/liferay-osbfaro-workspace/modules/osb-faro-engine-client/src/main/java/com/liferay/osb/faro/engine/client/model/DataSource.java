@@ -6,6 +6,8 @@
 package com.liferay.osb.faro.engine.client.model;
 
 import java.util.Date;
+import java.util.List;
+import java.util.Map;
 
 /**
  * @author Matthew Kong
@@ -14,6 +16,10 @@ public class DataSource {
 
 	public String getAbout() {
 		return _about;
+	}
+
+	public String getAuthScheme() {
+		return _authScheme;
 	}
 
 	public Author getAuthor() {
@@ -40,12 +46,20 @@ public class DataSource {
 		return _description;
 	}
 
+	public List<DataSourceEntity> getEntities() {
+		return _entities;
+	}
+
 	public String getFaroBackendSecuritySignature() {
 		return _faroBackendSecuritySignature;
 	}
 
 	public String getId() {
 		return _id;
+	}
+
+	public Map<String, String> getInputs() {
+		return _inputs;
 	}
 
 	public ConfigChange getLastConfigChange() {
@@ -76,6 +90,10 @@ public class DataSource {
 		return _state;
 	}
 
+	public String getStateMessage() {
+		return _stateMessage;
+	}
+
 	public String getStatus() {
 		return _status;
 	}
@@ -94,6 +112,10 @@ public class DataSource {
 
 	public void setAbout(String about) {
 		_about = about;
+	}
+
+	public void setAuthScheme(String authScheme) {
+		_authScheme = authScheme;
 	}
 
 	public void setAuthor(Author author) {
@@ -118,6 +140,10 @@ public class DataSource {
 		_description = description;
 	}
 
+	public void setEntities(List<DataSourceEntity> entities) {
+		_entities = entities;
+	}
+
 	public void setFaroBackendSecuritySignature(
 		String faroBackendSecuritySignature) {
 
@@ -126,6 +152,10 @@ public class DataSource {
 
 	public void setId(String id) {
 		_id = id;
+	}
+
+	public void setInputs(Map<String, String> inputs) {
+		_inputs = inputs;
 	}
 
 	public void setLastConfigChange(ConfigChange lastConfigChange) {
@@ -152,6 +182,10 @@ public class DataSource {
 
 	public void setState(String state) {
 		_state = state;
+	}
+
+	public void setStateMessage(String stateMessage) {
+		_stateMessage = stateMessage;
 	}
 
 	public void setStatus(String status) {
@@ -226,19 +260,23 @@ public class DataSource {
 	}
 
 	private String _about;
+	private String _authScheme;
 	private Author _author;
 	private Details _contactsSyncDetails;
 	private Date _createDate;
 	private Credentials _credentials;
 	private String _description;
+	private List<DataSourceEntity> _entities;
 	private String _faroBackendSecuritySignature;
 	private String _id;
+	private Map<String, String> _inputs;
 	private ConfigChange _lastConfigChange;
 	private Date _modifiedDate;
 	private String _name;
 	private Provider _provider;
 	private Details _sitesSyncDetails;
 	private String _state;
+	private String _stateMessage;
 	private String _status;
 	private Event _subjectOf;
 	private String _url;

@@ -1,7 +1,6 @@
 import Breadcrumbs from '../Breadcrumbs';
 import React from 'react';
-import {cleanup, render} from '@testing-library/react';
-import {MemoryRouter} from 'react-router';
+import {render} from '@testing-library/react';
 
 const ITEMS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'];
 
@@ -14,14 +13,10 @@ const defaultProps = {
 };
 
 const DefaultComponent = props => (
-	<MemoryRouter>
-		<Breadcrumbs {...defaultProps} {...props} />
-	</MemoryRouter>
+	<Breadcrumbs {...defaultProps} {...props} />
 );
 
 describe('Breadcrumbs', () => {
-	afterEach(cleanup);
-
 	it('should render', () => {
 		const {getByText} = render(<DefaultComponent />);
 

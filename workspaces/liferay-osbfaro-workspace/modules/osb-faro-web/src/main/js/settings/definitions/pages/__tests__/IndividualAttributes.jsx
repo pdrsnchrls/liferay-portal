@@ -3,22 +3,10 @@ import * as data from 'test/data';
 import IndividualAttributes from '../IndividualAttributes';
 import mockStore from 'test/mock-store';
 import React from 'react';
-import {cleanup, fireEvent, render, screen} from '@testing-library/react';
+import {fireEvent, render, screen} from '@testing-library/react';
 import {Provider} from 'react-redux';
-import {MemoryRouter} from 'react-router';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
-import {useLDPEnabled} from 'shared/hooks/useLDPEnabled';
-
-jest.mock('shared/hooks/useLDPEnabled', () => ({
-	useLDPEnabled: jest.fn(() => false),
-}));
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({
-		groupId: '23'
-	})
-}));
+import {WorkspacePage} from 'test/mock-page-context';
 
 jest.mock('shared/hooks/useTimeZone', () => ({
 	useTimeZone: () => ({timeZoneId: 'UTC'})
@@ -26,9 +14,9 @@ jest.mock('shared/hooks/useTimeZone', () => ({
 
 const DefaultComponent = props => (
 	<Provider store={mockStore()}>
-		<MemoryRouter>
+		<WorkspacePage>
 			<IndividualAttributes groupId='23' {...props} />
-		</MemoryRouter>
+		</WorkspacePage>
 	</Provider>
 );
 
@@ -49,8 +37,6 @@ describe('IndividualAttributes', () => {
 	afterAll(() => {
 		global.Date = OriginalDate;
 	});
-
-	afterEach(cleanup);
 
 	it('should render', async () => {
 		const {container} = render(<DefaultComponent />);
@@ -102,21 +88,5 @@ describe('IndividualAttributes', () => {
 		const noDataValues = getAllByText('–');
 
 		expect(noDataValues).toHaveLength(2);
-	});
-});
-
-describe('IndividualAttributes product naming', () => {
-	afterEach(cleanup);
-
-	it('shows the Liferay Data Platform description for an LDP workspace', async () => {
-		useLDPEnabled.mockReturnValue(true);
-
-		render(<DefaultComponent />);
-
-		expect(
-			await screen.findByText(
-				/liferay data platform will take and store the newest data/i
-			)
-		).toBeInTheDocument();
 	});
 });

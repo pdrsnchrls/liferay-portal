@@ -1,10 +1,9 @@
 import * as data from 'test/data';
 import BaseResults from '../BaseResults';
 import React from 'react';
-import {cleanup, fireEvent, render, waitFor} from '@testing-library/react';
+import {fireEvent, render, waitFor} from '@testing-library/react';
 import {noop, times} from 'lodash';
 import {SelectionProvider} from 'shared/context/selection';
-import {MemoryRouter} from 'react-router';
 
 const MAX_LENGTH = 900;
 const TOTAL = 5;
@@ -12,15 +11,11 @@ const INDIVIDUALS = times(TOTAL, i => data.mockIndividual(i));
 
 const DefaultComponent = props => (
 	<SelectionProvider>
-		<MemoryRouter>
-			<BaseResults {...props} />
-		</MemoryRouter>
+		<BaseResults {...props} />
 	</SelectionProvider>
 );
 
 describe('BaseResults', () => {
-	afterEach(cleanup);
-
 	it('should render', async () => {
 		const {container} = render(
 			<DefaultComponent

@@ -110,6 +110,7 @@ import org.apache.cxf.rs.security.oauth2.grants.code.AbstractAuthorizationCodeDa
 import org.apache.cxf.rs.security.oauth2.grants.code.AuthorizationCodeRegistration;
 import org.apache.cxf.rs.security.oauth2.grants.code.ServerAuthorizationCodeGrant;
 import org.apache.cxf.rs.security.oauth2.grants.jwt.Constants;
+import org.apache.cxf.rs.security.oauth2.provider.ClientSecretVerifier;
 import org.apache.cxf.rs.security.oauth2.provider.OAuthJoseJwtProducer;
 import org.apache.cxf.rs.security.oauth2.provider.OAuthServiceException;
 import org.apache.cxf.rs.security.oauth2.tokens.bearer.BearerAccessToken;
@@ -133,7 +134,8 @@ import org.osgi.service.component.annotations.ReferencePolicyOption;
 	service = LiferayOAuthDataProvider.class
 )
 public class LiferayOAuthDataProvider
-	extends AbstractAuthorizationCodeDataProvider {
+	extends AbstractAuthorizationCodeDataProvider
+	implements ClientSecretVerifier {
 
 	public LiferayOAuthDataProvider() {
 		setInvisibleToClientScopes(
@@ -846,7 +848,7 @@ public class LiferayOAuthDataProvider
 
 		if (oAuth2Application != null) {
 			clientId = oAuth2Application.getClientId();
-			clientSecret = _getPlaintextClientSecret(oAuth2Application);
+			clientSecret = null;
 			externalReferenceCode =
 				oAuth2Application.getExternalReferenceCode();
 		}
@@ -935,6 +937,23 @@ public class LiferayOAuthDataProvider
 
 		_oAuth2AuthorizationLocalService.updateRememberDeviceContent(
 			refreshTokenContent, rememberDeviceContent);
+	}
+
+	@Override
+	public boolean validateClientSecret(Client client, String clientSecret) {
+		try {
+			Map<String, String> properties = client.getProperties();
+
+			return _oAuth2ApplicationLocalService.verifyClientSecret(
+				GetterUtil.getLong(
+					properties.get(
+						OAuth2ProviderRESTEndpointConstants.
+							PROPERTY_KEY_COMPANY_ID)),
+				client.getClientId(), clientSecret);
+		}
+		catch (PortalException portalException) {
+			throw new OAuthServiceException(portalException);
+		}
 	}
 
 	@Activate
@@ -1124,11 +1143,11 @@ public class LiferayOAuthDataProvider
 			}
 		}
 
-		List<String> audiences = (oldRefreshToken.getAudiences() != null) ?
+		List<String> audiencesList = (oldRefreshToken.getAudiences() != null) ?
 			new ArrayList<>(oldRefreshToken.getAudiences()) : null;
 
 		ServerAccessToken serverAccessToken = _createOpaqueServerAccessToken(
-			audiences, client, oldRefreshToken.getClientCodeVerifier(),
+			audiencesList, client, oldRefreshToken.getClientCodeVerifier(),
 			oldRefreshToken.getGrantCode(), oldRefreshToken.getGrantType(),
 			oldRefreshToken.getNonce(), oldRefreshToken.getExtraProperties(),
 			oAuthPermissions, oldRefreshToken.getResponseType(),
@@ -1236,7 +1255,7 @@ public class LiferayOAuthDataProvider
 	}
 
 	private ServerAccessToken _createOpaqueServerAccessToken(
-		List<String> audiences, Client client, String clientCodeVerifier,
+		List<String> audiencesList, Client client, String clientCodeVerifier,
 		String grantCode, String grantType, String nonce,
 		Map<String, String> properties, List<OAuthPermission> oAuthPermissions,
 		String responseType, UserSubject userSubject) {
@@ -1249,7 +1268,7 @@ public class LiferayOAuthDataProvider
 
 		extraProperties.putAll(properties);
 
-		serverAccessToken.setAudiences(audiences);
+		serverAccessToken.setAudiences(audiencesList);
 		serverAccessToken.setClientCodeVerifier(clientCodeVerifier);
 		serverAccessToken.setGrantCode(grantCode);
 		serverAccessToken.setGrantType(grantType);

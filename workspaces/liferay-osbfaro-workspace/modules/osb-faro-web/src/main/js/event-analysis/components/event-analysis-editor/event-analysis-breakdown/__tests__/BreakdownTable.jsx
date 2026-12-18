@@ -1,10 +1,9 @@
 import BreakdownTable from '../index';
 import React from 'react';
 import {AttributesContext, AttributesProvider} from '../../context/attributes';
-import {cleanup, render} from '@testing-library/react';
+import {render} from '@testing-library/react';
 import {MockedProvider} from '@apollo/client/testing';
 import {mockEventAnalysisResultReq} from 'test/graphql-data';
-import {MemoryRouter} from 'react-router';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
 
 const initialAttributes = {
@@ -77,36 +76,32 @@ const eventAnalysisResult = {
 const event = {id: '1', name: 'View Article'};
 
 describe('BreakdownTable', () => {
-	afterEach(cleanup);
-
 	it('render', async () => {
 		const {container} = render(
-			<MemoryRouter>
-				<AttributesContext.Provider value={initialAttributes}>
-					<MockedProvider
-						mocks={[
-							mockEventAnalysisResultReq(eventAnalysisResult, {
-								eventAnalysisBreakdowns: Object.values(
-									initialAttributes.breakdowns
-								),
-								eventAnalysisFilters: Object.values(
-									initialAttributes.filters
-								)
-							})
-						]}
-					>
-						<BreakdownTable
-							channelId='123'
-							compareToPrevious
-							event={event}
-							rangeSelectors={{
-								rangeKey: '30'
-							}}
-							type='TOTAL'
-						/>
-					</MockedProvider>
-				</AttributesContext.Provider>
-			</MemoryRouter>
+			<AttributesContext.Provider value={initialAttributes}>
+				<MockedProvider
+					mocks={[
+						mockEventAnalysisResultReq(eventAnalysisResult, {
+							eventAnalysisBreakdowns: Object.values(
+								initialAttributes.breakdowns
+							),
+							eventAnalysisFilters: Object.values(
+								initialAttributes.filters
+							)
+						})
+					]}
+				>
+					<BreakdownTable
+						channelId='123'
+						compareToPrevious
+						event={event}
+						rangeSelectors={{
+							rangeKey: '30'
+						}}
+						type='TOTAL'
+					/>
+				</MockedProvider>
+			</AttributesContext.Provider>
 		);
 
 		await waitForLoadingToBeRemoved(container);
@@ -120,28 +115,26 @@ describe('BreakdownTable', () => {
 
 	it('render with single event', async () => {
 		const {container} = render(
-			<MemoryRouter>
-				<MockedProvider
-					mocks={[
-						mockEventAnalysisResultReq(eventAnalysisResult, {
-							eventAnalysisBreakdowns: [],
-							eventAnalysisFilters: []
-						})
-					]}
-				>
-					<AttributesProvider>
-						<BreakdownTable
-							channelId='123'
-							compareToPrevious
-							event={event}
-							rangeSelectors={{
-								rangeKey: '30'
-							}}
-							type='TOTAL'
-						/>
-					</AttributesProvider>
-				</MockedProvider>
-			</MemoryRouter>
+			<MockedProvider
+				mocks={[
+					mockEventAnalysisResultReq(eventAnalysisResult, {
+						eventAnalysisBreakdowns: [],
+						eventAnalysisFilters: []
+					})
+				]}
+			>
+				<AttributesProvider>
+					<BreakdownTable
+						channelId='123'
+						compareToPrevious
+						event={event}
+						rangeSelectors={{
+							rangeKey: '30'
+						}}
+						type='TOTAL'
+					/>
+				</AttributesProvider>
+			</MockedProvider>
 		);
 
 		await waitForLoadingToBeRemoved(container);
@@ -172,32 +165,30 @@ describe('BreakdownTable', () => {
 		};
 
 		const {container, getByText} = render(
-			<MemoryRouter>
-				<AttributesContext.Provider value={initialAttributes}>
-					<MockedProvider
-						mocks={[
-							mockEventAnalysisResultReq(eventAnalysisResult, {
-								eventAnalysisBreakdowns: Object.values(
-									initialAttributes.breakdowns
-								),
-								eventAnalysisFilters: Object.values(
-									initialAttributes.filters
-								)
-							})
-						]}
-					>
-						<BreakdownTable
-							channelId='123'
-							compareToPrevious
-							event={event}
-							rangeSelectors={{
-								rangeKey: '30'
-							}}
-							type='TOTAL'
-						/>
-					</MockedProvider>
-				</AttributesContext.Provider>
-			</MemoryRouter>
+			<AttributesContext.Provider value={initialAttributes}>
+				<MockedProvider
+					mocks={[
+						mockEventAnalysisResultReq(eventAnalysisResult, {
+							eventAnalysisBreakdowns: Object.values(
+								initialAttributes.breakdowns
+							),
+							eventAnalysisFilters: Object.values(
+								initialAttributes.filters
+							)
+						})
+					]}
+				>
+					<BreakdownTable
+						channelId='123'
+						compareToPrevious
+						event={event}
+						rangeSelectors={{
+							rangeKey: '30'
+						}}
+						type='TOTAL'
+					/>
+				</MockedProvider>
+			</AttributesContext.Provider>
 		);
 
 		await waitForLoadingToBeRemoved(container);

@@ -29,11 +29,14 @@ import com.liferay.bulk.rest.client.dto.v1_0.DuplicateObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.EditObjectCategoriesBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.EditObjectTagsBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.ExpireObjectBulkSelectionAction;
+import com.liferay.bulk.rest.client.dto.v1_0.GeneratePIMProductVariantsBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.MoveObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.PermissionObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.ResetPermissionObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.RestoreObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.StatusObjectBulkSelectionAction;
+import com.liferay.bulk.rest.client.dto.v1_0.SubscribeObjectBulkSelectionAction;
+import com.liferay.bulk.rest.client.dto.v1_0.UnsubscribeObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.UpdateExpirationDateObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.UpdateObjectValuesBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.UpdateReviewDateObjectBulkSelectionAction;
@@ -683,6 +686,22 @@ public abstract class BaseBulkActionResourceTestCase {
 
 				if (((EditObjectTagsBulkSelectionAction)bulkAction).
 						getKeywordsToRemove() == null) {
+
+					valid = false;
+				}
+
+				continue;
+			}
+
+			if (Objects.equals("objectFieldNames", additionalAssertFieldName)) {
+				if (!(bulkAction instanceof
+						GeneratePIMProductVariantsBulkSelectionAction)) {
+
+					continue;
+				}
+
+				if (((GeneratePIMProductVariantsBulkSelectionAction)bulkAction).
+						getObjectFieldNames() == null) {
 
 					valid = false;
 				}
@@ -1547,6 +1566,27 @@ public abstract class BaseBulkActionResourceTestCase {
 				continue;
 			}
 
+			if (Objects.equals("objectFieldNames", additionalAssertFieldName)) {
+				if (!(bulkAction1 instanceof
+						GeneratePIMProductVariantsBulkSelectionAction) ||
+					!(bulkAction2 instanceof
+						GeneratePIMProductVariantsBulkSelectionAction)) {
+
+					continue;
+				}
+
+				if (!Objects.deepEquals(
+						((GeneratePIMProductVariantsBulkSelectionAction)
+							bulkAction1).getObjectFieldNames(),
+						((GeneratePIMProductVariantsBulkSelectionAction)
+							bulkAction2).getObjectFieldNames())) {
+
+					return false;
+				}
+
+				continue;
+			}
+
 			if (Objects.equals(
 					"objectEntryFolderId", additionalAssertFieldName)) {
 
@@ -2172,6 +2212,16 @@ public abstract class BaseBulkActionResourceTestCase {
 				return bulkAction;
 			},
 			() -> {
+				GeneratePIMProductVariantsBulkSelectionAction bulkAction =
+					new GeneratePIMProductVariantsBulkSelectionAction();
+
+				bulkAction.setType(
+					BulkAction.Type.create(
+						"GeneratePIMProductVariantsBulkSelectionAction"));
+
+				return bulkAction;
+			},
+			() -> {
 				MoveObjectBulkSelectionAction bulkAction =
 					new MoveObjectBulkSelectionAction();
 
@@ -2225,6 +2275,26 @@ public abstract class BaseBulkActionResourceTestCase {
 
 				bulkAction.setType(
 					BulkAction.Type.create("StatusObjectBulkSelectionAction"));
+
+				return bulkAction;
+			},
+			() -> {
+				SubscribeObjectBulkSelectionAction bulkAction =
+					new SubscribeObjectBulkSelectionAction();
+
+				bulkAction.setType(
+					BulkAction.Type.create(
+						"SubscribeObjectBulkSelectionAction"));
+
+				return bulkAction;
+			},
+			() -> {
+				UnsubscribeObjectBulkSelectionAction bulkAction =
+					new UnsubscribeObjectBulkSelectionAction();
+
+				bulkAction.setType(
+					BulkAction.Type.create(
+						"UnsubscribeObjectBulkSelectionAction"));
 
 				return bulkAction;
 			},
@@ -2505,4 +2575,4 @@ public abstract class BaseBulkActionResourceTestCase {
 		_bulkActionResource;
 
 }
-// LIFERAY-REST-BUILDER-HASH:-1316282830
+// LIFERAY-REST-BUILDER-HASH:1272301964

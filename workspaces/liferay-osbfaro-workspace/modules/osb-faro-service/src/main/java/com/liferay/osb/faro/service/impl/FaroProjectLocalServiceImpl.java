@@ -7,6 +7,7 @@ package com.liferay.osb.faro.service.impl;
 
 import com.liferay.mail.kernel.service.MailService;
 import com.liferay.osb.faro.constants.FaroProjectConstants;
+import com.liferay.osb.faro.internal.helper.WorkspaceSiteHelper;
 import com.liferay.osb.faro.model.FaroProject;
 import com.liferay.osb.faro.model.FaroUser;
 import com.liferay.osb.faro.service.FaroChannelLocalService;
@@ -25,6 +26,7 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.aop.AopService;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.exception.SystemException;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.language.Language;
@@ -38,6 +40,7 @@ import com.liferay.portal.kernel.search.IndexableType;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.util.DateUtil;
+import com.liferay.portal.kernel.util.HtmlUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.ResourceBundleUtil;
 import com.liferay.portal.kernel.util.StringUtil;
@@ -124,7 +127,11 @@ public class FaroProjectLocalServiceImpl
 		_faroProjectEmailDomainLocalService.addFaroProjectEmailDomains(
 			groupId, faroProjectId, emailAddressDomains);
 
-		return faroProjectPersistence.update(faroProject);
+		faroProject = faroProjectPersistence.update(faroProject);
+
+		_workspaceSiteHelper.initialize(faroProject);
+
+		return faroProject;
 	}
 
 	@Indexable(type = IndexableType.DELETE)
@@ -196,10 +203,15 @@ public class FaroProjectLocalServiceImpl
 	}
 
 	@Override
-	public List<FaroProject> getFaroProjectsByEmailAddressDomain(
-		String emailAddressDomains) {
+	public List<FaroProject> getFaroProjectsByCompanyId(long companyId) {
+		return faroProjectPersistence.findByCompanyId(companyId);
+	}
 
-		return faroProjectFinder.findByEmailAddressDomain(emailAddressDomains);
+	@Override
+	public List<FaroProject> getFaroProjectsByEmailAddressDomain(
+		String emailAddressDomain) {
+
+		return faroProjectFinder.findByEmailAddressDomain(emailAddressDomain);
 	}
 
 	@Override
@@ -284,6 +296,33 @@ public class FaroProjectLocalServiceImpl
 
 	@Indexable(type = IndexableType.REINDEX)
 	@Override
+	public FaroProject updateFaroProject(FaroProject faroProject) {
+		FaroProject originalFaroProject = faroProject.cloneWithOriginalValues();
+
+		faroProject = super.updateFaroProject(faroProject);
+
+		try {
+			if (originalFaroProject.isDataPlatform() !=
+					faroProject.isDataPlatform()) {
+
+				_workspaceSiteHelper.updateLayoutPermissions(faroProject);
+				_workspaceSiteHelper.updateMasterLayouts(faroProject);
+			}
+			else if (originalFaroProject.isRecommendationsEnabled() !=
+						faroProject.isRecommendationsEnabled()) {
+
+				_workspaceSiteHelper.updateLayoutPermissions(faroProject);
+			}
+		}
+		catch (PortalException portalException) {
+			throw new SystemException(portalException);
+		}
+
+		return faroProject;
+	}
+
+	@Indexable(type = IndexableType.REINDEX)
+	@Override
 	public FaroProject updateSalesforceAccountId(
 		long faroProjectId, String salesforceAccountId) {
 
@@ -356,7 +395,7 @@ public class FaroProjectLocalServiceImpl
 			_log.error(exception);
 		}
 
-		return faroProjectPersistence.update(faroProject);
+		return updateFaroProject(faroProject);
 	}
 
 	private String _getBody(
@@ -410,7 +449,7 @@ public class FaroProjectLocalServiceImpl
 				EmailUtil.getLiferayIconURL(),
 				_language.format(
 					resourceBundle, "your-workspace-x-is-ready",
-					faroProject.getName()),
+					HtmlUtil.escape(faroProject.getName())),
 				_language.format(
 					resourceBundle,
 					"sign-in-with-your-existing-liferay-username-and-" +
@@ -419,7 +458,7 @@ public class FaroProjectLocalServiceImpl
 						"<a style=\"color: #0b5fff; text-decoration: none;\" " +
 							"href=\"https://login.liferay.com/signin" +
 								"/register\" target=\"_blank\">",
-						"</a>", faroUser.getEmailAddress()
+						"</a>", HtmlUtil.escape(faroUser.getEmailAddress())
 					}),
 				_language.get(resourceBundle, "getting-started"),
 				_language.get(
@@ -466,5 +505,8 @@ public class FaroProjectLocalServiceImpl
 
 	@Reference
 	private UserLocalService _userLocalService;
+
+	@Reference
+	private WorkspaceSiteHelper _workspaceSiteHelper;
 
 }

@@ -10,7 +10,6 @@ import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 
 import java.util.Map;
-import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -261,14 +260,10 @@ public class HtmlUtil {
 
 			_appendHexChars(sb, hexBuffer, c);
 
-			if (i < (css.length() - 1)) {
-				char nextChar = css.charAt(i + 1);
+			if ((i < (css.length() - 1)) &&
+				(Character.digit(css.charAt(i + 1), 16) != -1)) {
 
-				if ((nextChar >= CharPool.NUMBER_0) &&
-					(nextChar <= CharPool.NUMBER_9)) {
-
-					sb.append(CharPool.SPACE);
-				}
+				sb.append(CharPool.SPACE);
 			}
 
 			lastReplacementIndex = i + 1;
@@ -410,10 +405,11 @@ public class HtmlUtil {
 			return link;
 		}
 
-		String protocol = StringUtil.toLowerCase(
-			link.substring(index - 10, index));
+		String scheme = StringUtil.removeChars(
+			link.substring(0, index), CharPool.NEW_LINE, CharPool.RETURN,
+			CharPool.TAB);
 
-		if (!Objects.equals(protocol, "javascript")) {
+		if (!StringUtil.endsWith(scheme, "javascript")) {
 			return link;
 		}
 

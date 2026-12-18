@@ -10,19 +10,16 @@ import com.liferay.asset.kernel.model.AssetRendererFactory;
 import com.liferay.mentions.configuration.MentionsGroupServiceConfiguration;
 import com.liferay.mentions.constants.MentionsConstants;
 import com.liferay.mentions.constants.MentionsPortletKeys;
-import com.liferay.mentions.matcher.MentionsMatcher;
+import com.liferay.mentions.matcher.MentionsMatcherUtil;
 import com.liferay.mentions.util.MentionsNotifier;
 import com.liferay.mentions.util.MentionsUserFinder;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.service.MBMessageLocalService;
-import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
-import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMapFactory;
 import com.liferay.petra.reflect.ReflectionUtil;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
 import com.liferay.portal.kernel.comment.DiscussionPermission;
 import com.liferay.portal.kernel.exception.PortalException;
-import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.UserGroup;
@@ -53,10 +50,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.osgi.framework.BundleContext;
-import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
-import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Reference;
 
 /**
@@ -64,17 +58,6 @@ import org.osgi.service.component.annotations.Reference;
  */
 @Component(service = MentionsNotifier.class)
 public class DefaultMentionsNotifier implements MentionsNotifier {
-
-	public MentionsMatcher getMentionsMatcher(String className) {
-		MentionsMatcher mentionsMatcher = _serviceTrackerMap.getService(
-			className);
-
-		if (mentionsMatcher != null) {
-			return mentionsMatcher;
-		}
-
-		return _defaultMentionsMatcher;
-	}
 
 	@Override
 	public void notify(
@@ -88,7 +71,7 @@ public class DefaultMentionsNotifier implements MentionsNotifier {
 		User user = _userLocalService.getUser(userId);
 
 		Set<String> mentionedUsersScreenNames = _getMentionedUsersScreenNames(
-			userId, className, content);
+			userId, content);
 
 		String discussionClassName = null;
 		long discussionClassPK = 0;
@@ -112,8 +95,7 @@ public class DefaultMentionsNotifier implements MentionsNotifier {
 
 			if (previousBody != null) {
 				for (String previousMentionedUserScreenName :
-						_getMentionedUsersScreenNames(
-							userId, className, previousBody)) {
+						_getMentionedUsersScreenNames(userId, previousBody)) {
 
 					mentionedUsersScreenNames.remove(
 						previousMentionedUserScreenName);
@@ -213,10 +195,7 @@ public class DefaultMentionsNotifier implements MentionsNotifier {
 					PermissionChecker permissionChecker =
 						_permissionCheckerFactory.create(mentionedUser);
 
-					if (FeatureFlagManagerUtil.isEnabled(
-							user.getCompanyId(), "LPD-104086") &&
-						Validator.isNull(themeDisplay.getPpid())) {
-
+					if (Validator.isNull(themeDisplay.getPpid())) {
 						if (!_hasDiscussionViewPermission(
 								classPK, permissionChecker)) {
 
@@ -282,17 +261,6 @@ public class DefaultMentionsNotifier implements MentionsNotifier {
 		mentionsSubscriptionSender.flushNotificationsAsync();
 	}
 
-	@Activate
-	protected void activate(BundleContext bundleContext) {
-		_serviceTrackerMap = ServiceTrackerMapFactory.openSingleValueMap(
-			bundleContext, MentionsMatcher.class, "model.class.name");
-	}
-
-	@Deactivate
-	protected void deactivate() {
-		_serviceTrackerMap.close();
-	}
-
 	private String _getAssetEntryName(String className, Locale locale) {
 		AssetRendererFactory<?> assetRendererFactory =
 			AssetRendererFactoryRegistryUtil.getAssetRendererFactoryByClassName(
@@ -309,10 +277,6 @@ public class DefaultMentionsNotifier implements MentionsNotifier {
 		long companyId, String content) {
 
 		Set<Long> mentionedUserGroupIds = new LinkedHashSet<>();
-
-		if (!FeatureFlagManagerUtil.isEnabled(companyId, "LPD-104086")) {
-			return mentionedUserGroupIds;
-		}
 
 		Matcher matcher = _mentionPattern.matcher(content);
 
@@ -336,7 +300,7 @@ public class DefaultMentionsNotifier implements MentionsNotifier {
 	}
 
 	private Set<String> _getMentionedUsersScreenNames(
-			long userId, String className, String content)
+			long userId, String content)
 		throws PortalException {
 
 		Set<String> mentionedUsersScreenNames = new HashSet<>();
@@ -348,33 +312,29 @@ public class DefaultMentionsNotifier implements MentionsNotifier {
 				getSocialInteractionsConfiguration(
 					user.getCompanyId(), MentionsPortletKeys.MENTIONS);
 
-		if (FeatureFlagManagerUtil.isEnabled(
-				user.getCompanyId(), "LPD-104086")) {
+		Matcher matcher = _mentionPattern.matcher(content);
 
-			Matcher matcher = _mentionPattern.matcher(content);
-
-			while (matcher.find()) {
-				if (!Objects.equals(matcher.group(1), "user")) {
-					continue;
-				}
-
-				User mentionedUser =
-					_userLocalService.fetchUserByExternalReferenceCode(
-						matcher.group(2), user.getCompanyId());
-
-				if (mentionedUser == null) {
-					continue;
-				}
-
-				mentionedUsersScreenNames.add(mentionedUser.getScreenName());
+		while (matcher.find()) {
+			if (!Objects.equals(matcher.group(1), "user")) {
+				continue;
 			}
 
-			content = matcher.replaceAll(StringPool.BLANK);
+			User mentionedUser =
+				_userLocalService.fetchUserByExternalReferenceCode(
+					matcher.group(2), user.getCompanyId());
+
+			if (mentionedUser == null) {
+				continue;
+			}
+
+			mentionedUsersScreenNames.add(mentionedUser.getScreenName());
 		}
 
-		MentionsMatcher mentionsMatcher = getMentionsMatcher(className);
+		content = matcher.replaceAll(StringPool.BLANK);
 
-		for (String mentionedUserScreenName : mentionsMatcher.match(content)) {
+		for (String mentionedUserScreenName :
+				MentionsMatcherUtil.match(content)) {
+
 			List<User> users = _mentionsUserFinder.getUsers(
 				user.getCompanyId(), userId, mentionedUserScreenName,
 				socialInteractionsConfiguration);
@@ -427,8 +387,6 @@ public class DefaultMentionsNotifier implements MentionsNotifier {
 		}
 	}
 
-	private static final MentionsMatcher _defaultMentionsMatcher =
-		new DefaultMentionsMatcher();
 	private static final Pattern _mentionPattern = Pattern.compile(
 		"<span\\s+class=\"mention mention-(user|usergroup)-([^\"\\s]+)\">" +
 			"[^<]*</span>");
@@ -456,8 +414,6 @@ public class DefaultMentionsNotifier implements MentionsNotifier {
 
 	@Reference
 	private Portal _portal;
-
-	private ServiceTrackerMap<String, MentionsMatcher> _serviceTrackerMap;
 
 	@Reference
 	private UserGroupLocalService _userGroupLocalService;

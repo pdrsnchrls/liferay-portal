@@ -3,35 +3,27 @@ import * as data from 'test/data';
 import ChannelList from '../ChannelList';
 import mockStore, {mockStoreData} from 'test/mock-store';
 import React from 'react';
-import {cleanup, render, screen} from '@testing-library/react';
-import {MemoryRouter, Route, Routes as RouterRoutes} from 'react-router-dom';
+import {render, screen} from '@testing-library/react';
 import {Provider} from 'react-redux';
-import {RemoteData, TimeZone, User} from 'shared/util/records';
-import {Routes} from 'shared/util/router';
+import {TimeZone} from 'shared/util/records';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
-import {useLDPEnabled} from 'shared/hooks/useLDPEnabled';
-
-jest.mock('shared/hooks/useLDPEnabled', () => ({
-	useLDPEnabled: jest.fn(() => false),
-}));
+import {WorkspacePage} from 'test/mock-page-context';
+import {mockCurrentUser} from 'test/mock-page-context';
+import {UserRoleNames} from 'shared/util/constants';
 
 const defaultProps = {
 	groupId: '23'
 };
 
-const Wrapper = ({children, store = mockStore()}) => (
+const Wrapper = ({children, ldpEnabled, store = mockStore()}) => (
 	<Provider store={store}>
-		<MemoryRouter initialEntries={['/workspace/23/settings/properties']}>
-			<RouterRoutes>
-				<Route element={children} path={`${Routes.SETTINGS_CHANNELS}/*`} />
-			</RouterRoutes>
-		</MemoryRouter>
+		<WorkspacePage friendlyURL='/properties' ldpEnabled={ldpEnabled}>
+			{children}
+		</WorkspacePage>
 	</Provider>
 );
 
 describe('Channels List', () => {
-	afterEach(cleanup);
-
 	it('should list the properties of the workspace', async () => {
 		API.channels.search.mockReturnValue(
 			Promise.resolve(data.mockChannels())
@@ -50,15 +42,9 @@ describe('Channels List', () => {
 	});
 
 	it('should not render add button if user is not an admin', async () => {
-		const memberStore = mockStore(
-			mockStoreData.setIn(['currentUser', 'data'], '24').setIn(
-				['users', '24'],
-				new RemoteData({
-					data: new User(data.mockMemberUser('24')),
-					loading: false
-				})
-			)
-		);
+		mockCurrentUser({roleName: UserRoleNames.Member});
+
+		const memberStore = mockStore();
 
 		API.channels.search.mockReturnValue(
 			Promise.resolve(data.mockChannels())
@@ -130,8 +116,6 @@ describe('Channels List', () => {
 });
 
 describe('ChannelList', () => {
-	afterEach(cleanup);
-
 	it('renders the date added in the workspace time zone', async () => {
 		API.channels.search.mockReturnValue(
 			Promise.resolve({
@@ -167,14 +151,12 @@ describe('ChannelList', () => {
 	])(
 		'names the product in the description when ldpEnabled is %s',
 		async (ldpEnabled, text) => {
-			useLDPEnabled.mockReturnValue(ldpEnabled);
-
 			API.channels.search.mockReturnValue(
 				Promise.resolve(data.mockChannels())
 			);
 
 			render(
-				<Wrapper>
+				<Wrapper ldpEnabled={ldpEnabled}>
 					<ChannelList {...defaultProps} />
 				</Wrapper>
 			);

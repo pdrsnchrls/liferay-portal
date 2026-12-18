@@ -1,15 +1,7 @@
 import DeleteConfirmationModal from '../DeleteConfirmationModal';
 import mockStore from 'test/mock-store';
 import React from 'react';
-import {
-	act,
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor
-} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {MockedProvider} from '@apollo/client/testing';
 import {Provider} from 'react-redux';
 import {useModal} from '@clayui/modal';
@@ -19,35 +11,33 @@ const DefaultComponent = ({children, onClose = jest.fn(), ...props}) => {
 
 	return (
 		<Provider store={mockStore()}>
-			<MemoryRouter>
-				<MockedProvider addTypename={false}>
-					<div>
-						<button
-							onClick={() => onOpenChange(true)}
-							type="button"
-						>
-							{'trigger'}
-						</button>
+			<MockedProvider addTypename={false}>
+				<div>
+					<button
+						onClick={() => onOpenChange(true)}
+						type="button"
+					>
+						{'trigger'}
+					</button>
 
-						{open && (
-							<DeleteConfirmationModal
-								deleteConfirmationText="delete me"
-								disabled={false}
-								observer={observer}
-								onClose={() => {
-									onClose();
-	
-									onOpenChange(false);
-								}}
-								onSubmit={jest.fn()}
-								{...props}
-							>
-								{children}
-							</DeleteConfirmationModal>
-						)}
-					</div>
-				</MockedProvider>
-			</MemoryRouter>
+					{open && (
+						<DeleteConfirmationModal
+							deleteConfirmationText="delete me"
+							disabled={false}
+							observer={observer}
+							onClose={() => {
+								onClose();
+
+								onOpenChange(false);
+							}}
+							onSubmit={jest.fn()}
+							{...props}
+						>
+							{children}
+						</DeleteConfirmationModal>
+					)}
+				</div>
+			</MockedProvider>
 		</Provider>
 	);
 };
@@ -61,8 +51,6 @@ const renderOpen = async (props) => {
 };
 
 describe('DeleteConfirmationModal', () => {
-	afterEach(cleanup);
-
 	it('should render with a custom title and message', async () => {
 		await renderOpen({children: 'Custom Delete Message', title: 'Custom'});
 
@@ -97,9 +85,7 @@ describe('DeleteConfirmationModal', () => {
 	it('should focus the input without showing its error', async () => {
 		await renderOpen();
 
-		act(() => {
-			jest.runOnlyPendingTimers();
-		});
+		jest.runOnlyPendingTimers();
 
 		expect(screen.getByTestId('delete-confirmation-input')).toHaveFocus();
 		expect(document.querySelector('.modal .has-error')).toBeNull();

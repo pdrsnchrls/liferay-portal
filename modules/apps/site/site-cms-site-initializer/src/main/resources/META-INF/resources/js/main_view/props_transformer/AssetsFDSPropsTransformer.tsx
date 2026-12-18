@@ -11,6 +11,7 @@ import {
 	replaceTokens,
 } from '@liferay/frontend-data-set-web';
 import {getCMSItemSelectorGroupedFilters} from '@liferay/frontend-js-item-selector-web';
+import {openAddToLaunchModal} from '@liferay/launch-web';
 import {sub} from 'frontend-js-web';
 import React from 'react';
 
@@ -313,6 +314,7 @@ export default function AssetsFDSPropsTransformer({
 												contentViewURL:
 													additionalProps.contentViewURL,
 												currentIndex: 0,
+												dataSetId: otherProps.id,
 												items: [item],
 											}),
 										size: 'full-screen',
@@ -562,7 +564,7 @@ export default function AssetsFDSPropsTransformer({
 					return;
 				}
 
-				Liferay.fire('addToLaunch', {
+				openAddToLaunchModal({
 					className: OBJECT_ENTRY_CLASS_NAME,
 					classPK: itemData.embedded.id,
 					classVersion: String(
@@ -779,6 +781,7 @@ export default function AssetsFDSPropsTransformer({
 							additionalProps,
 							contentViewURL: additionalProps.contentViewURL,
 							currentIndex: currentItemPos,
+							dataSetId: otherProps.id,
 							items: filteredItems,
 						}),
 					size: 'full-screen',

@@ -1,4 +1,3 @@
-import * as data from 'test/data';
 import Form from 'shared/components/form';
 import React from 'react';
 import Summary from '../Summary';
@@ -13,7 +12,6 @@ import {
 	mockRecommendationPageAssetsReq
 } from 'test/graphql-data';
 import {render} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
 
 describe('Summary', () => {
 	it('should render', () => {
@@ -25,34 +23,30 @@ describe('Summary', () => {
 					mockRecommendationActivitiesReq([], {rangeKey: 60})
 				]}
 			>
-				<MemoryRouter>
-					<Form
-						initialValues={{
-							itemFilters: [
-								{
-									id: 'includeFilter - url ~ .*custom-assets',
-									name: 'includeFilter',
-									value: 'url ~ .*custom-assets'
-								}
-							],
-							name: 'Test Name',
-							runDataPeriod: JobRunDataPeriods.Last30Days,
-							runFrequency: JobRunFrequencies.Manual,
-							type: JobTypes.ItemSimilarity
-						}}
-					>
-						{({initialValues, values}) => (
-							<Form.Form>
-								<Summary
-									initialValues={initialValues}
-									runDate={data.getTimestamp()}
-									setFieldValue={jest.fn()}
-									{...values}
-								/>
-							</Form.Form>
-						)}
-					</Form>
-				</MemoryRouter>
+				<Form
+					initialValues={{
+						itemFilters: [
+							{
+								id: 'includeFilter - url ~ .*custom-assets',
+								name: 'includeFilter',
+								value: 'url ~ .*custom-assets'
+							}
+						],
+						name: 'Test Name',
+						runDataPeriod: JobRunDataPeriods.Last30Days,
+						runFrequency: JobRunFrequencies.Manual,
+						type: JobTypes.ItemSimilarity
+					}}
+				>
+					{({values}) => (
+						<Form.Form>
+							<Summary
+								setFieldValue={jest.fn()}
+								{...values}
+							/>
+						</Form.Form>
+					)}
+				</Form>
 			</MockedProvider>
 		);
 
@@ -68,35 +62,31 @@ describe('Summary', () => {
 					mockRecommendationActivitiesReq([], {rangeKey: 60})
 				]}
 			>
-				<MemoryRouter>
-					<Form
-						initialValues={{
-							includePreviousPeriod: true,
-							itemFilters: [
-								{
-									id: 'includeFilter - url ~ .*custom-assets',
-									name: 'includeFilter',
-									value: 'url ~ .*custom-assets'
-								}
-							],
-							name: 'Test Name',
-							runDataPeriod: JobRunDataPeriods.Last30Days,
-							runFrequency: JobRunFrequencies.Manual,
-							type: JobTypes.ItemSimilarity
-						}}
-					>
-						{({initialValues, values}) => (
-							<Form.Form>
-								<Summary
-									initialValues={initialValues}
-									setFieldValue={jest.fn()}
-									trainingDate={data.getTimestamp()}
-									{...values}
-								/>
-							</Form.Form>
-						)}
-					</Form>
-				</MemoryRouter>
+				<Form
+					initialValues={{
+						includePreviousPeriod: true,
+						itemFilters: [
+							{
+								id: 'includeFilter - url ~ .*custom-assets',
+								name: 'includeFilter',
+								value: 'url ~ .*custom-assets'
+							}
+						],
+						name: 'Test Name',
+						runDataPeriod: JobRunDataPeriods.Last30Days,
+						runFrequency: JobRunFrequencies.Manual,
+						type: JobTypes.ItemSimilarity
+					}}
+				>
+					{({values}) => (
+						<Form.Form>
+							<Summary
+								setFieldValue={jest.fn()}
+								{...values}
+							/>
+						</Form.Form>
+					)}
+				</Form>
 			</MockedProvider>
 		);
 

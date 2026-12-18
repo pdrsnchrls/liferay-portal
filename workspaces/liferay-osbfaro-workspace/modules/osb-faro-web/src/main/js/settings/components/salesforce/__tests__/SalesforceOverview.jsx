@@ -2,22 +2,18 @@ import * as data from 'test/data';
 import mockStore from 'test/mock-store';
 import React from 'react';
 import SalesforceOverview from '../SalesforceOverview';
-import {cleanup, render, screen} from '@testing-library/react';
+import {render, screen} from '@testing-library/react';
 import {DataSource} from 'shared/util/records';
 import {fetchChannelDatasources} from 'shared/api/data-source';
-import {MemoryRouter, Route, Routes as RouterRoutes} from 'react-router-dom';
 import {MockedProvider} from '@apollo/client/testing';
 import {Provider} from 'react-redux';
 import {useRequest} from 'shared/hooks/useRequest';
-import {useLDPEnabled} from 'shared/hooks/useLDPEnabled';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
+import {WorkspacePage} from 'test/mock-page-context';
+import {mockCurrentUser} from 'test/mock-page-context';
 
 jest.mock('shared/api/connector', () => ({
 	fetchConnectorEntityCount: entity => entity
-}));
-
-jest.mock('shared/hooks/useLDPEnabled', () => ({
-	useLDPEnabled: jest.fn()
 }));
 
 jest.mock('shared/hooks/useRequest', () => ({
@@ -34,44 +30,29 @@ const mockCountResponses = countResponses => {
 	});
 };
 
-jest.mock('shared/hooks/useCurrentUser', () => ({
-	useCurrentUser: () => ({isAdmin: () => true})
-}));
+beforeEach(() => mockCurrentUser());
 
 const defaultProps = {
 	dataSource: data.getImmutableMock(DataSource, data.mockSalesforceDataSource)
 };
 
-const WrappedComponent = props => (
+const WrappedComponent = ({ldpEnabled, ...props}) => (
 	<Provider store={mockStore()}>
-		<MemoryRouter
-			initialEntries={['/workspace/23/settings/data-source/test']}
-		>
-			<RouterRoutes>
-				<Route
-					element={
-						<MockedProvider addTypename={false}>
-							<SalesforceOverview {...defaultProps} {...props} />
-						</MockedProvider>
-					}
-					path='/workspace/:groupId/settings/data-source/:id/*'
-				/>
-			</RouterRoutes>
-		</MemoryRouter>
+		<WorkspacePage ldpEnabled={ldpEnabled} params={{id: 'test'}}>
+			<MockedProvider addTypename={false}>
+				<SalesforceOverview {...defaultProps} {...props} />
+			</MockedProvider>
+		</WorkspacePage>
 	</Provider>
 );
 
 describe('SalesforceOverview', () => {
 	beforeEach(() => {
-		useLDPEnabled.mockReturnValue(false);
-
 		useRequest.mockReturnValue({
 			data: 10,
 			loading: false
 		});
 	});
-
-	afterEach(cleanup);
 
 	it('should render', async () => {
 		const {container} = render(<WrappedComponent />);
@@ -112,9 +93,7 @@ describe('SalesforceOverview', () => {
 	});
 
 	it('names Liferay Data Platform in the authentication message for an LDP workspace', () => {
-		useLDPEnabled.mockReturnValue(true);
-
-		render(<WrappedComponent />);
+		render(<WrappedComponent ldpEnabled />);
 
 		expect(
 			screen.getByText(
@@ -130,10 +109,9 @@ describe('SalesforceOverview', () => {
 	`(
 		'shows the reconnection instructions for the plan when ldpEnabled is $ldpEnabled',
 		({ldpEnabled, message}) => {
-			useLDPEnabled.mockReturnValue(ldpEnabled);
-
 			render(
 				<WrappedComponent
+					ldpEnabled={ldpEnabled}
 					dataSource={data.getImmutableMock(
 						DataSource,
 						data.mockSalesforceDataSource,

@@ -2,11 +2,11 @@ import {useDataSources} from 'shared/context/dataSources';
 import * as API from 'shared/api';
 import KnownIndividuals from '../KnownIndividuals';
 import React from 'react';
-import {cleanup, render} from 'test/render';
+import {render} from 'test/render';
 import {mockEmptyState, mockSuccessState} from 'test/__mocks__/mock-objects';
 import {RangeKeyTimeRanges} from 'shared/util/constants';
-import {Routes} from 'shared/util/router';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
+import {WorkspacePage} from 'test/mock-page-context';
 
 jest.mock('shared/context/dataSources', () => ({
 	...jest.requireActual('shared/context/dataSources'),
@@ -14,14 +14,13 @@ jest.mock('shared/context/dataSources', () => ({
 }));
 
 const renderKnownIndividuals = () =>
-	render(<KnownIndividuals />, {
-		path: `${Routes.CONTACTS_INDIVIDUALS_KNOWN_INDIVIDUALS}/*`,
-		route: '/workspace/23/321321/contacts/individuals/known-individuals'
-	});
+	render(
+		<WorkspacePage channelId='321321' groupId='23'>
+			<KnownIndividuals />
+		</WorkspacePage>
+	);
 
 describe('Individuals Dashboard KnownIndividuals List', () => {
-	afterEach(cleanup);
-
 	it('renders', async () => {
 		useDataSources.mockReturnValue(mockSuccessState);
 

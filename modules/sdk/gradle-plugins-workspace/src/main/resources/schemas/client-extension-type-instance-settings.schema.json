@@ -744,6 +744,18 @@
 					"title": "API Key",
 					"type": "string"
 				},
+				"coalesceWindow": {
+					"default": 2000,
+					"description": "Set the window, in milliseconds, within which purge requests are batched and sent to the CDN together.",
+					"title": "Coalesce Window",
+					"type": "number"
+				},
+				"emitCacheTags": {
+					"default": false,
+					"description": "The guest page responses carry cache tags that let the CDN purge each page by any of them.",
+					"title": "Emit Cache Tags",
+					"type": "boolean"
+				},
 				"enabled": {
 					"default": false,
 					"title": "Enabled",
@@ -774,6 +786,12 @@
 					"description": "Set the service ID used by the selected CDN provider.",
 					"title": "Service ID",
 					"type": "string"
+				},
+				"softPurge": {
+					"default": true,
+					"description": "A CDN that supports soft purges marks purged content as stale instead of removing it.",
+					"title": "Soft Purge",
+					"type": "boolean"
 				}
 			},
 			"required": [
@@ -1081,22 +1099,6 @@
 				"key"
 			],
 			"title": "Refund Reasons"
-		},
-		{
-			"properties": {
-				"cpConfigurationListDiscovery": {
-					"title": "Product Configuration Discovery Method",
-					"type": "string"
-				},
-				"pid": {
-					"const": "com.liferay.commerce.product.configuration.CPConfigurationListRelConfiguration",
-					"title": "Product Configurations"
-				}
-			},
-			"required": [
-				"pid"
-			],
-			"title": "Product Configurations"
 		},
 		{
 			"properties": {
@@ -2925,6 +2927,12 @@
 					"title": "Enabled",
 					"type": "boolean"
 				},
+				"failedAttemptsAllowed": {
+					"default": 5,
+					"description": "Set the number of verification attempts allowed before blocking for the retry timeout.",
+					"title": "Set the number of allowed failed attempts.",
+					"type": "number"
+				},
 				"order": {
 					"default": 100,
 					"description": "Set the multi-factor authentication checker order. Checkers with higher order will be shown first.",
@@ -2934,6 +2942,12 @@
 				"pid": {
 					"const": "com.liferay.multi.factor.authentication.timebased.otp.web.internal.configuration.MFATimeBasedOTPConfiguration",
 					"title": "Time-Based One-Time Password Configuration"
+				},
+				"retryTimeout": {
+					"default": 300,
+					"description": "Set the time in seconds to block requests after reaching the limit for failed attempts allowed.",
+					"title": "Retry Timeout",
+					"type": "number"
 				}
 			},
 			"required": [
@@ -3695,6 +3709,30 @@
 				},
 				"pid": {
 					"const": "com.liferay.portal.search.elasticsearch8.configuration.DeepPaginationConfiguration",
+					"title": "Deep Pagination Configuration"
+				},
+				"pointInTimeKeepAliveSeconds": {
+					"default": 60,
+					"description": "The amount of time in seconds the search engine will keep a point in time alive (between 1 and 60).",
+					"title": "Point in Time Keep Alive",
+					"type": "number"
+				}
+			},
+			"required": [
+				"pid"
+			],
+			"title": "Deep Pagination Configuration"
+		},
+		{
+			"properties": {
+				"enableDeepPagination": {
+					"default": false,
+					"description": "Enable deep pagination to paginate through all the results of a search query.",
+					"title": "Enable Deep Pagination",
+					"type": "boolean"
+				},
+				"pid": {
+					"const": "com.liferay.portal.search.elasticsearch9.configuration.DeepPaginationConfiguration",
 					"title": "Deep Pagination Configuration"
 				},
 				"pointInTimeKeepAliveSeconds": {
@@ -4479,6 +4517,12 @@
 					"title": "JWKS URI",
 					"type": "string"
 				},
+				"matchUnverifiedEmailAddresses": {
+					"default": false,
+					"description": "When enabled, a user whose email address the OpenID Connect provider reports as not verified can sign in to the existing user account with that email address. Enable this only for a provider that you trust to manage its users' email addresses.",
+					"title": "Match Unverified Email Addresses",
+					"type": "boolean"
+				},
 				"matcherField": {
 					"default": "email",
 					"description": "The \"sub\" claim is the primary user matcher. If matching fails, the configured matcher field is used as a fallback.",
@@ -5088,25 +5132,6 @@
 		},
 		{
 			"properties": {
-				"checkInterval": {
-					"default": 15,
-					"description": "Set the check interval in minutes.",
-					"min": 1,
-					"title": "Check Interval",
-					"type": "number"
-				},
-				"pid": {
-					"const": "com.liferay.site.cms.site.initializer.configuration.BulkActionTaskConfiguration",
-					"title": "Bulk Action Task Configuration"
-				}
-			},
-			"required": [
-				"pid"
-			],
-			"title": "Bulk Action Task Configuration"
-		},
-		{
-			"properties": {
 				"content": {
 					"default": "",
 					"title": "llms.txt Content",
@@ -5508,7 +5533,6 @@
 				"com.liferay.client.extension.type.configuration.CETConfiguration",
 				"com.liferay.commerce.payment.configuration.CommercePaymentEntryAuditConfiguration",
 				"com.liferay.commerce.payment.configuration.CommercePaymentEntryRefundTypeConfiguration",
-				"com.liferay.commerce.product.configuration.CPConfigurationListRelConfiguration",
 				"com.liferay.commerce.product.configuration.CPDefinitionOptionRelConfiguration",
 				"com.liferay.commerce.product.configuration.CPFriendlyURLConfiguration",
 				"com.liferay.commerce.product.configuration.CProductVersionConfiguration",
@@ -5580,6 +5604,7 @@
 				"com.liferay.portal.remote.cors.configuration.PortalCORSConfiguration",
 				"com.liferay.portal.search.configuration.SemanticSearchConfiguration",
 				"com.liferay.portal.search.elasticsearch8.configuration.DeepPaginationConfiguration",
+				"com.liferay.portal.search.elasticsearch9.configuration.DeepPaginationConfiguration",
 				"com.liferay.portal.search.internal.configuration.SiteActivityAsahConfiguration",
 				"com.liferay.portal.search.internal.configuration.UserActivityAsahConfiguration",
 				"com.liferay.portal.search.opensearch2.configuration.DeepPaginationConfiguration",
@@ -5612,7 +5637,6 @@
 				"com.liferay.sharepoint.rest.repository.internal.configuration.SharepointRepositoryConfiguration",
 				"com.liferay.sharing.configuration.SharingEntryCollaborationEmailConfiguration",
 				"com.liferay.sharing.internal.configuration.SharingCompanyConfiguration",
-				"com.liferay.site.cms.site.initializer.configuration.BulkActionTaskConfiguration",
 				"com.liferay.site.internal.configuration.LLMSCompanyConfiguration",
 				"com.liferay.site.internal.configuration.SiteVirtualHostConfiguration",
 				"com.liferay.site.internal.configuration.SitemapCompanyConfiguration",

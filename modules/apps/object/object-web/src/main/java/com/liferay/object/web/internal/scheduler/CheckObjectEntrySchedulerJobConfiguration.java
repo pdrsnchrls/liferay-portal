@@ -54,11 +54,12 @@ public class CheckObjectEntrySchedulerJobConfiguration
 
 	@Activate
 	protected void activate(Map<String, Object> properties) {
-		_objectEntryScheduleConfiguration = ConfigurableUtil.createConfigurable(
-			ObjectEntryScheduleConfiguration.class, properties);
+		ObjectEntryScheduleConfiguration objectEntryScheduleConfiguration =
+			ConfigurableUtil.createConfigurable(
+				ObjectEntryScheduleConfiguration.class, properties);
 
 		_triggerConfiguration = TriggerConfiguration.createTriggerConfiguration(
-			_objectEntryScheduleConfiguration.checkInterval(), TimeUnit.MINUTE);
+			objectEntryScheduleConfiguration.checkInterval(), TimeUnit.MINUTE);
 	}
 
 	private void _checkObjectEntries(long companyId) {
@@ -84,9 +85,6 @@ public class CheckObjectEntrySchedulerJobConfiguration
 
 	@Reference
 	private ObjectEntryLocalService _objectEntryLocalService;
-
-	private volatile ObjectEntryScheduleConfiguration
-		_objectEntryScheduleConfiguration;
 
 	@Reference
 	private ObjectEntryVersionLocalService _objectEntryVersionLocalService;

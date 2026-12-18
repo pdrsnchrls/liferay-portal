@@ -78,7 +78,7 @@ String aggregationType = customFacetDisplayContext.getAggregationType();
 						id='<%= liferayPortletResponse.getNamespace() + "facetCustomPanel" %>'
 						markupView="lexicon"
 						persistState="<%= true %>"
-						title="<%= customFacetDisplayContext.getDisplayCaption() %>"
+						title="<%= HtmlUtil.escapeAttribute(customFacetDisplayContext.getDisplayCaption()) %>"
 					>
 						<c:if test="<%= !customFacetDisplayContext.isNothingSelected() %>">
 							<clay:button
@@ -196,7 +196,7 @@ String aggregationType = customFacetDisplayContext.getAggregationType();
 													</span>
 												</span>
 
-												<c:if test="<%= customRangeBucketDisplayContext.isSelected() %>">
+												<c:if test="<%= customRangeBucketDisplayContext.isFrequencyVisible() && customRangeBucketDisplayContext.isSelected() %>">
 													<small class="term-count">
 														(<%= customRangeBucketDisplayContext.getFrequency() %>)
 													</small>

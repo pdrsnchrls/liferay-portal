@@ -27,6 +27,7 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.db.partition.db.DBPartitionDB;
 import com.liferay.portal.db.partition.util.DBPartitionUtil;
 import com.liferay.portal.events.StartupHelperUtil;
+import com.liferay.portal.image.ImageToolUtil;
 import com.liferay.portal.kernel.backgroundtask.BackgroundTaskThreadLocal;
 import com.liferay.portal.kernel.dao.db.DB;
 import com.liferay.portal.kernel.dao.db.DBManagerUtil;
@@ -34,6 +35,7 @@ import com.liferay.portal.kernel.dao.jdbc.DataAccess;
 import com.liferay.portal.kernel.dao.orm.ActionableDynamicQuery;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
+import com.liferay.portal.kernel.exception.CompanyHomeURLException;
 import com.liferay.portal.kernel.exception.CompanyMaxUsersException;
 import com.liferay.portal.kernel.exception.CompanyMxException;
 import com.liferay.portal.kernel.exception.CompanyNameException;
@@ -118,6 +120,8 @@ import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.sites.kernel.util.Sites;
 
 import jakarta.portlet.Portlet;
+
+import java.awt.image.BufferedImage;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -894,6 +898,27 @@ public class CompanyLocalServiceTest {
 	}
 
 	@Test
+	public void testDeleteLogo() throws Exception {
+		try (SafeCloseable safeCloseable =
+				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
+					_company.getCompanyId())) {
+
+			_companyLocalService.updateLogo(
+				_company.getCompanyId(),
+				ImageToolUtil.getBytes(
+					new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB),
+					"png"));
+
+			_companyLocalService.deleteLogo(_company.getCompanyId());
+
+			Company company = _companyLocalService.getCompany(
+				_company.getCompanyId());
+
+			Assert.assertEquals(0, company.getLogoId());
+		}
+	}
+
+	@Test
 	public void testExportCompany() throws Exception {
 		Assume.assumeTrue(_db.isSupportsDBPartition());
 
@@ -1101,6 +1126,8 @@ public class CompanyLocalServiceTest {
 
 	@Test
 	public void testUpdateCompany() throws Exception {
+		_testUpdateCompanyHomeURL("/WEB-INF/web.xml", false);
+		_testUpdateCompanyHomeURL("/web/guest/home", true);
 		_testUpdateCompanyMaxUsers(-1);
 		_testUpdateCompanyMaxUsers(-100);
 		_testUpdateCompanyMaxUsers(0);
@@ -1565,6 +1592,32 @@ public class CompanyLocalServiceTest {
 		portalPreferences.resetValues(null);
 
 		LanguageUtil.resetAvailableLocales(companyId);
+	}
+
+	private void _testUpdateCompanyHomeURL(String homeURL, boolean valid)
+		throws Exception {
+
+		try (SafeCloseable safeCloseable =
+				CompanyThreadLocal.setCompanyIdWithSafeCloseable(
+					_company.getCompanyId())) {
+
+			_company = _companyLocalService.updateCompany(
+				_company.getCompanyId(), _company.getVirtualHostname(),
+				_company.getMx(), homeURL, true, null, _company.getName(),
+				_company.getLegalName(), _company.getLegalId(),
+				_company.getLegalType(), _company.getSicCode(),
+				_company.getTickerSymbol(), _company.getIndustry(),
+				_company.getType(), _company.getSize());
+
+			Assert.assertTrue(valid);
+
+			_company = _companyLocalService.getCompany(_company.getCompanyId());
+
+			Assert.assertEquals(homeURL, _company.getHomeURL());
+		}
+		catch (CompanyHomeURLException companyHomeURLException) {
+			Assert.assertFalse(valid);
+		}
 	}
 
 	private void _testUpdateCompanyMaxUsers(int maxUsers) throws Exception {

@@ -15,13 +15,13 @@ import com.liferay.portal.kernel.backgroundtask.display.BackgroundTaskDisplay;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.module.framework.ModuleServiceLifecycle;
+import com.liferay.portal.kernel.search.IndexWriterHelperUtil;
 import com.liferay.portal.kernel.util.DateUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.MapUtil;
-import com.liferay.portal.kernel.util.PortalRunMode;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.search.capabilities.SearchCapabilities;
 import com.liferay.portal.search.document.Document;
@@ -47,7 +47,7 @@ import com.liferay.portal.workflow.metrics.internal.search.constants.WorkflowMet
 import com.liferay.portal.workflow.metrics.internal.search.index.SLAInstanceResultWorkflowMetricsIndexer;
 import com.liferay.portal.workflow.metrics.internal.search.index.SLAKaleoTaskInstanceTokenReindexer;
 import com.liferay.portal.workflow.metrics.internal.search.index.SLATaskResultWorkflowMetricsIndexer;
-import com.liferay.portal.workflow.metrics.internal.search.index.WorkflowMetricsIndex;
+import com.liferay.portal.workflow.metrics.internal.search.index.WorkflowMetricsIndexUtil;
 import com.liferay.portal.workflow.metrics.internal.search.index.util.WorkflowMetricsIndexerUtil;
 import com.liferay.portal.workflow.metrics.internal.sla.processor.WorkflowMetricsSLAInstanceResult;
 import com.liferay.portal.workflow.metrics.internal.sla.processor.WorkflowMetricsSLAProcessor;
@@ -587,8 +587,7 @@ public class WorkflowMetricsSLAProcessBackgroundTaskExecutor
 		}
 
 		Document firstInstanceDocument = instanceDocuments.get(0);
-		Document lastInstanceDocument = instanceDocuments.get(
-			instanceDocuments.size() - 1);
+		Document lastInstanceDocument = instanceDocuments.getLast();
 
 		Map<Long, WorkflowMetricsSLAInstanceResult>
 			workflowMetricsSLAInstanceResults =
@@ -674,10 +673,10 @@ public class WorkflowMetricsSLAProcessBackgroundTaskExecutor
 
 			bulkDocumentRequest.addBulkableDocumentRequest(
 				new UpdateDocumentRequest(
-					WorkflowMetricsIndex.getIndexName(
+					WorkflowMetricsIndexUtil.getIndexName(
+						workflowMetricsSLAInstanceResult.getCompanyId(),
 						_indexNameBuilder,
-						WorkflowMetricsIndexNameConstants.SUFFIX_INSTANCE,
-						workflowMetricsSLAInstanceResult.getCompanyId()),
+						WorkflowMetricsIndexNameConstants.SUFFIX_INSTANCE),
 					WorkflowMetricsIndexerUtil.digest(
 						WorkflowMetricsIndexTypeConstants.INSTANCE_TYPE,
 						workflowMetricsSLAInstanceResult.getCompanyId(),
@@ -782,10 +781,8 @@ public class WorkflowMetricsSLAProcessBackgroundTaskExecutor
 				indexName + WorkflowMetricsIndexNameConstants.SUFFIX_INSTANCE);
 
 		updateByQueryDocumentRequest.setProceedOnConflicts(true);
-
-		if (PortalRunMode.isTestMode()) {
-			updateByQueryDocumentRequest.setRefresh(true);
-		}
+		updateByQueryDocumentRequest.setRefresh(
+			IndexWriterHelperUtil.isIndexCommitImmediately());
 
 		_searchEngineAdapter.execute(updateByQueryDocumentRequest);
 	}

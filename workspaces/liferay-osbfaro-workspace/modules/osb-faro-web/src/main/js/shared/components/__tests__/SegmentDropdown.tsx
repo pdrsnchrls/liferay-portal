@@ -1,15 +1,9 @@
 import * as API from 'shared/api';
 import React from 'react';
 import SegmentDropdown from '../SegmentDropdown';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import {MemoryRouter, Route, Routes} from 'react-router-dom';
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {mockListGeometry, scrollListToBottom} from 'test/infinite-scroll';
+import {WorkspacePage} from 'test/mock-page-context';
 
 const MOCK_SEGMENT = (id: string, name: string) => ({
 	id,
@@ -17,14 +11,9 @@ const MOCK_SEGMENT = (id: string, name: string) => ({
 });
 
 const Wrapper = ({children}: {children: React.ReactNode}) => (
-	<MemoryRouter initialEntries={['/workspace/123/456/sites']}>
-		<Routes>
-			<Route
-				element={children}
-				path="/workspace/:groupId/:channelId/sites"
-			/>
-		</Routes>
-	</MemoryRouter>
+	<WorkspacePage channelId="456" groupId="123">
+		{children}
+	</WorkspacePage>
 );
 
 // Opening the picker is what triggers the segments request.
@@ -34,7 +23,6 @@ const openPicker = () => {
 };
 
 describe('SegmentDropdown', () => {
-	afterEach(cleanup);
 
 	// The api mock is shared across the suite, so a test that opens the picker
 	// would otherwise leave calls behind for the next one to trip over.

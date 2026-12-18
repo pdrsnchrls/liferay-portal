@@ -3,44 +3,29 @@ import * as data from 'test/data';
 import mockStore from 'test/mock-store';
 import React from 'react';
 import {AccessTokenList} from '../AccessTokenList';
-import {
-	cleanup,
-	fireEvent,
-	getByText,
-	render,
-	screen
-} from '@testing-library/react';
+import {fireEvent, getByText, render, screen} from '@testing-library/react';
 import {getISODate} from 'shared/util/date';
 import {mockGetDateNow} from 'test/mock-date';
 import {Provider} from 'react-redux';
-import {MemoryRouter} from 'react-router';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({
-		groupId: '23'
-	})
-}));
+import {WorkspacePage} from 'test/mock-page-context';
 
 const defaultProps = {
 	groupId: '23'
 };
 
 const DefaultComponent = props => (
-	<MemoryRouter>
+	<WorkspacePage>
 		<Provider store={mockStore()}>
 			<AccessTokenList {...defaultProps} {...props} />
 		</Provider>
-	</MemoryRouter>
+	</WorkspacePage>
 );
 
 describe('AccessTokenList', () => {
 	beforeAll(() => {
 		mockGetDateNow(data.getTimestamp(0));
 	});
-
-	afterEach(cleanup);
 
 	it('should render', async () => {
 		const {container} = render(<DefaultComponent />);

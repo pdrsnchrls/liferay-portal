@@ -1,7 +1,8 @@
+import * as API from 'shared/api';
 import * as data from 'test/data';
 import BehaviorDisplay from '../BehaviorDisplay';
 import React from 'react';
-import {cleanup, render} from '@testing-library/react';
+import {render} from '@testing-library/react';
 import {
 	CustomFunctionOperators,
 	FunctionalOperators,
@@ -13,11 +14,7 @@ import {List, Map} from 'immutable';
 import {Property, Segment} from 'shared/util/records';
 import {SegmentCategories, SegmentTypes} from 'shared/util/constants';
 import {withReferencedObjectsProvider} from 'segment/segment-editor/dynamic/context/referencedObjects';
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({channelId: '123', groupId: '456'})
-}));
+import {withWorkspacePage} from 'test/mock-page-context';
 
 jest.mock('shared/api', () => ({
 	assets: {
@@ -32,7 +29,9 @@ jest.mock('shared/api', () => ({
 
 describe('BehaviorDisplay', () => {
 	const WrappedBehaviorDisplay =
-		withReferencedObjectsProvider(BehaviorDisplay);
+		withWorkspacePage(
+		withReferencedObjectsProvider(BehaviorDisplay)
+	);
 
 	const mockSegment = data.getImmutableMock(Segment, data.mockSegment, 0, {
 		referencedObjects: {
@@ -78,8 +77,6 @@ describe('BehaviorDisplay', () => {
 		propertykey: 'web',
 		type: PropertyTypes.Behavior
 	});
-
-	afterEach(cleanup);
 
 	it('renders', () => {
 		const {container, queryByText} = render(
@@ -220,6 +217,9 @@ describe('BehaviorDisplay', () => {
 
 		expect(await findByText('Product Sheet')).toBeInTheDocument();
 		expect(queryByText('ObjectEntry')).toBeNull();
+		expect(API.assets.searchTypes).toHaveBeenCalledWith(
+			expect.objectContaining({rangeKey: -1})
+		);
 	});
 
 	it('renders the name of the object definition when its label is unknown', async () => {

@@ -8,20 +8,20 @@ package com.liferay.portal.workflow.metrics.service.internal.search.index.test;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.petra.function.UnsafeRunnable;
 import com.liferay.petra.function.transform.TransformUtil;
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.scheduler.SchedulerJobConfiguration;
 import com.liferay.portal.kernel.search.Field;
 import com.liferay.portal.kernel.service.ServiceContext;
-import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DataGuard;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
+import com.liferay.portal.kernel.workflow.WorkflowThreadLocal;
 import com.liferay.portal.search.document.Document;
 import com.liferay.portal.search.engine.adapter.search.SearchSearchRequest;
 import com.liferay.portal.search.engine.adapter.search.SearchSearchResponse;
@@ -31,7 +31,6 @@ import com.liferay.portal.search.index.IndexNameBuilder;
 import com.liferay.portal.search.query.BooleanQuery;
 import com.liferay.portal.search.query.QueriesUtil;
 import com.liferay.portal.search.spi.model.index.contributor.ModelDocumentContributor;
-import com.liferay.portal.search.test.util.IdempotentRetryAssert;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.workflow.kaleo.model.KaleoInstance;
@@ -51,7 +50,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 
 import org.junit.Assert;
 import org.junit.ClassRule;
@@ -74,10 +72,8 @@ public class SLAKaleoTaskInstanceTokenReindexerTest
 
 	@ClassRule
 	@Rule
-	public static final AggregateTestRule aggregateTestRule =
-		new AggregateTestRule(
-			new LiferayIntegrationTestRule(),
-			SynchronousDestinationTestRule.INSTANCE);
+	public static final LiferayIntegrationTestRule liferayIntegrationTestRule =
+		new LiferayIntegrationTestRule();
 
 	@Test
 	public void testReindex() throws Exception {
@@ -120,7 +116,12 @@ public class SLAKaleoTaskInstanceTokenReindexerTest
 			UnsafeRunnable<Exception> jobExecutorUnsafeRunnable =
 				_schedulerJobConfiguration.getJobExecutorUnsafeRunnable();
 
-			jobExecutorUnsafeRunnable.run();
+			try (SafeCloseable safeCloseable =
+					WorkflowThreadLocal.setWaitForCompletionWithSafeCloseable(
+						true)) {
+
+				jobExecutorUnsafeRunnable.run();
+			}
 
 			_assertBreachedSLADefinitionIds(
 				Collections.emptyList(), kaleoTaskInstanceToken1,
@@ -128,7 +129,12 @@ public class SLAKaleoTaskInstanceTokenReindexerTest
 
 			Thread.sleep(Time.SECOND * 12);
 
-			jobExecutorUnsafeRunnable.run();
+			try (SafeCloseable safeCloseable =
+					WorkflowThreadLocal.setWaitForCompletionWithSafeCloseable(
+						true)) {
+
+				jobExecutorUnsafeRunnable.run();
+			}
 
 			_assertBreachedSLADefinitionIds(
 				Arrays.asList(
@@ -138,16 +144,23 @@ public class SLAKaleoTaskInstanceTokenReindexerTest
 						getWorkflowMetricsSLADefinitionId()),
 				kaleoTaskInstanceToken1, kaleoTaskInstanceToken2);
 
-			_kaleoTaskInstanceTokenLocalService.assignKaleoTaskInstanceToken(
-				kaleoTaskInstanceToken2.getKaleoTaskInstanceTokenId(),
-				User.class.getName(), TestPropsValues.getUserId(), null,
-				ServiceContextTestUtil.getServiceContext());
+			try (SafeCloseable safeCloseable =
+					WorkflowThreadLocal.setWaitForCompletionWithSafeCloseable(
+						true)) {
 
-			kaleoTaskInstanceToken2 =
 				_kaleoTaskInstanceTokenLocalService.
-					completeKaleoTaskInstanceToken(
+					assignKaleoTaskInstanceToken(
 						kaleoTaskInstanceToken2.getKaleoTaskInstanceTokenId(),
+						User.class.getName(), TestPropsValues.getUserId(), null,
 						ServiceContextTestUtil.getServiceContext());
+
+				kaleoTaskInstanceToken2 =
+					_kaleoTaskInstanceTokenLocalService.
+						completeKaleoTaskInstanceToken(
+							kaleoTaskInstanceToken2.
+								getKaleoTaskInstanceTokenId(),
+							ServiceContextTestUtil.getServiceContext());
+			}
 
 			Assert.assertTrue(kaleoTaskInstanceToken2.isCompleted());
 
@@ -159,11 +172,16 @@ public class SLAKaleoTaskInstanceTokenReindexerTest
 						getWorkflowMetricsSLADefinitionId()),
 				kaleoTaskInstanceToken2);
 
-			_workflowMetricsSLADefinitionLocalService.
-				deactivateWorkflowMetricsSLADefinition(
-					workflowMetricsSLADefinition1.
-						getWorkflowMetricsSLADefinitionId(),
-					ServiceContextTestUtil.getServiceContext());
+			try (SafeCloseable safeCloseable =
+					WorkflowThreadLocal.setWaitForCompletionWithSafeCloseable(
+						true)) {
+
+				_workflowMetricsSLADefinitionLocalService.
+					deactivateWorkflowMetricsSLADefinition(
+						workflowMetricsSLADefinition1.
+							getWorkflowMetricsSLADefinitionId(),
+						ServiceContextTestUtil.getServiceContext());
+			}
 
 			_assertBreachedSLADefinitionIds(
 				Arrays.asList(
@@ -171,16 +189,21 @@ public class SLAKaleoTaskInstanceTokenReindexerTest
 						getWorkflowMetricsSLADefinitionId()),
 				kaleoTaskInstanceToken1, kaleoTaskInstanceToken2);
 
-			_workflowMetricsSLADefinitionLocalService.
-				updateWorkflowMetricsSLADefinition(
-					workflowMetricsSLADefinition2.
-						getWorkflowMetricsSLADefinitionId(),
-					StringPool.BLANK, StringPool.BLANK, Time.DAY,
-					workflowMetricsSLADefinition2.getName(), new String[0],
-					new String[] {getInitialNodeKey(workflowDefinition)},
-					new String[] {getTerminalNodeKey(workflowDefinition)},
-					WorkflowConstants.STATUS_APPROVED,
-					ServiceContextTestUtil.getServiceContext());
+			try (SafeCloseable safeCloseable =
+					WorkflowThreadLocal.setWaitForCompletionWithSafeCloseable(
+						true)) {
+
+				_workflowMetricsSLADefinitionLocalService.
+					updateWorkflowMetricsSLADefinition(
+						workflowMetricsSLADefinition2.
+							getWorkflowMetricsSLADefinitionId(),
+						StringPool.BLANK, StringPool.BLANK, Time.DAY,
+						workflowMetricsSLADefinition2.getName(), new String[0],
+						new String[] {getInitialNodeKey(workflowDefinition)},
+						new String[] {getTerminalNodeKey(workflowDefinition)},
+						WorkflowConstants.STATUS_APPROVED,
+						ServiceContextTestUtil.getServiceContext());
+			}
 
 			_assertBreachedSLADefinitionIds(
 				Collections.emptyList(), kaleoTaskInstanceToken1,
@@ -233,7 +256,12 @@ public class SLAKaleoTaskInstanceTokenReindexerTest
 			UnsafeRunnable<Exception> jobExecutorUnsafeRunnable =
 				_schedulerJobConfiguration.getJobExecutorUnsafeRunnable();
 
-			jobExecutorUnsafeRunnable.run();
+			try (SafeCloseable safeCloseable =
+					WorkflowThreadLocal.setWaitForCompletionWithSafeCloseable(
+						true)) {
+
+				jobExecutorUnsafeRunnable.run();
+			}
 
 			_assertBreachedSLADefinitionIds(
 				Arrays.asList(
@@ -248,12 +276,17 @@ public class SLAKaleoTaskInstanceTokenReindexerTest
 
 			LocalDateTime localDateTime = LocalDateTime.now();
 
-			jobExecutorUnsafeRunnable.run();
+			try (SafeCloseable safeCloseable =
+					WorkflowThreadLocal.setWaitForCompletionWithSafeCloseable(
+						true)) {
+
+				jobExecutorUnsafeRunnable.run();
+			}
 
 			String indexName = _indexNameBuilder.getIndexName(
 				kaleoTaskInstanceToken.getCompanyId());
 
-			retryAssertCount(
+			assertCount(
 				booleanQuery -> booleanQuery.addMustQueryClauses(
 					QueriesUtil.rangeTerm(
 						"modifiedDate", true, true,
@@ -279,7 +312,14 @@ public class SLAKaleoTaskInstanceTokenReindexerTest
 	private KaleoTaskInstanceToken _addKaleoTaskInstanceToken()
 		throws Exception {
 
-		KaleoInstance kaleoInstance = getKaleoInstance(addBlogsEntry());
+		KaleoInstance kaleoInstance = null;
+
+		try (SafeCloseable safeCloseable =
+				WorkflowThreadLocal.setWaitForCompletionWithSafeCloseable(
+					true)) {
+
+			kaleoInstance = getKaleoInstance(addBlogsEntry());
+		}
 
 		ServiceContext serviceContext =
 			ServiceContextTestUtil.getServiceContext();
@@ -313,48 +353,40 @@ public class SLAKaleoTaskInstanceTokenReindexerTest
 			KaleoTaskInstanceToken kaleoTaskInstanceToken)
 		throws Exception {
 
-		IdempotentRetryAssert.retryAssert(
-			10, TimeUnit.SECONDS,
-			() -> {
-				SearchSearchRequest searchSearchRequest =
-					new SearchSearchRequest();
+		SearchSearchRequest searchSearchRequest = new SearchSearchRequest();
 
-				searchSearchRequest.setIndexNames(
-					_indexNameBuilder.getIndexName(
-						kaleoTaskInstanceToken.getCompanyId()));
+		searchSearchRequest.setIndexNames(
+			_indexNameBuilder.getIndexName(
+				kaleoTaskInstanceToken.getCompanyId()));
 
-				BooleanQuery booleanQuery = QueriesUtil.booleanQuery();
+		BooleanQuery booleanQuery = QueriesUtil.booleanQuery();
 
-				searchSearchRequest.setQuery(
-					booleanQuery.addFilterQueryClauses(
-						QueriesUtil.term(
-							Field.ENTRY_CLASS_NAME,
-							KaleoTaskInstanceToken.class.getName()),
-						QueriesUtil.term(
-							Field.ENTRY_CLASS_PK,
-							kaleoTaskInstanceToken.
-								getKaleoTaskInstanceTokenId())));
+		searchSearchRequest.setQuery(
+			booleanQuery.addFilterQueryClauses(
+				QueriesUtil.term(
+					Field.ENTRY_CLASS_NAME,
+					KaleoTaskInstanceToken.class.getName()),
+				QueriesUtil.term(
+					Field.ENTRY_CLASS_PK,
+					kaleoTaskInstanceToken.getKaleoTaskInstanceTokenId())));
 
-				SearchSearchResponse searchSearchResponse =
-					searchEngineAdapter.execute(searchSearchRequest);
+		SearchSearchResponse searchSearchResponse = searchEngineAdapter.execute(
+			searchSearchRequest);
 
-				SearchHits searchHits = searchSearchResponse.getSearchHits();
+		SearchHits searchHits = searchSearchResponse.getSearchHits();
 
-				List<SearchHit> searchHitsList = searchHits.getSearchHits();
+		List<SearchHit> searchHitsList = searchHits.getSearchHits();
 
-				SearchHit searchHit = searchHitsList.get(0);
+		SearchHit searchHit = searchHitsList.get(0);
 
-				Document document = searchHit.getDocument();
+		Document document = searchHit.getDocument();
 
-				Assert.assertEquals(
-					expectedBreachedSLADefinitionIds,
-					document.getLongs("breachedSLADefinitionIds"));
+		Assert.assertEquals(
+			expectedBreachedSLADefinitionIds,
+			document.getLongs("breachedSLADefinitionIds"));
 
-				Assert.assertEquals(
-					searchHitsList.toString(), 1, searchHitsList.size());
-
-				return null;
-			});
+		Assert.assertEquals(
+			searchHitsList.toString(), 1, searchHitsList.size());
 	}
 
 	private void _assertBreachedSLADefinitionIds(

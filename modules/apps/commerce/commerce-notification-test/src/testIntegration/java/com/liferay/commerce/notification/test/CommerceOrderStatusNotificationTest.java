@@ -20,8 +20,6 @@ import com.liferay.commerce.model.CommerceOrder;
 import com.liferay.commerce.model.CommerceOrderItem;
 import com.liferay.commerce.model.CommerceShipment;
 import com.liferay.commerce.notification.model.CommerceNotificationTemplate;
-import com.liferay.commerce.notification.service.CommerceNotificationQueueEntryLocalService;
-import com.liferay.commerce.notification.service.CommerceNotificationTemplateLocalService;
 import com.liferay.commerce.notification.service.CommerceNotificationTemplateLocalServiceUtil;
 import com.liferay.commerce.notification.test.util.CommerceNotificationQueueEntryTestUtil;
 import com.liferay.commerce.notification.test.util.CommerceNotificationTestUtil;
@@ -34,13 +32,12 @@ import com.liferay.commerce.service.CommerceShipmentLocalService;
 import com.liferay.commerce.test.util.CommerceTestUtil;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
-import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.rule.Sync;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -54,7 +51,6 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.ClassRule;
@@ -76,8 +72,7 @@ public class CommerceOrderStatusNotificationTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
 			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE,
-			SynchronousDestinationTestRule.INSTANCE);
+			PermissionCheckerMethodTestRule.INSTANCE);
 
 	@Before
 	public void setUp() throws Exception {
@@ -105,17 +100,6 @@ public class CommerceOrderStatusNotificationTest {
 			_accountEntry.getAccountEntryId(), _serviceContext);
 
 		_addCommerceNotificationTemplates();
-	}
-
-	@After
-	public void tearDown() throws PortalException {
-		for (CommerceNotificationTemplate commerceNotificationTemplate :
-				_commerceNotificationTemplateList) {
-
-			_commerceNotificationTemplateLocalService.
-				deleteCommerceNotificationTemplate(
-					commerceNotificationTemplate);
-		}
 	}
 
 	@Test
@@ -300,16 +284,9 @@ public class CommerceOrderStatusNotificationTest {
 	private CommerceInventoryWarehouseLocalService
 		_commerceInventoryWarehouseLocalService;
 
-	@Inject
-	private CommerceNotificationQueueEntryLocalService
-		_commerceNotificationQueueEntryLocalService;
-
+	@DeleteAfterTestRun
 	private List<CommerceNotificationTemplate>
 		_commerceNotificationTemplateList;
-
-	@Inject
-	private CommerceNotificationTemplateLocalService
-		_commerceNotificationTemplateLocalService;
 
 	private CommerceOrder _commerceOrder;
 

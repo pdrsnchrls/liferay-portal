@@ -199,19 +199,6 @@ public class SegmentsExperienceLocalServiceImpl
 			long userId, long groupId, String segmentsEntryERC,
 			String segmentsEntryScopeERC, long plid,
 			Map<Locale, String> nameMap, boolean active,
-			ServiceContext serviceContext)
-		throws PortalException {
-
-		return appendSegmentsExperience(
-			userId, groupId, segmentsEntryERC, segmentsEntryScopeERC, plid,
-			nameMap, active, new UnicodeProperties(true), serviceContext);
-	}
-
-	@Override
-	public SegmentsExperience appendSegmentsExperience(
-			long userId, long groupId, String segmentsEntryERC,
-			String segmentsEntryScopeERC, long plid,
-			Map<Locale, String> nameMap, boolean active,
 			UnicodeProperties typeSettingsUnicodeProperties,
 			ServiceContext serviceContext)
 		throws PortalException {
@@ -761,7 +748,7 @@ public class SegmentsExperienceLocalServiceImpl
 		if ((segmentsEntry == null) ||
 			SegmentsEntryConstants.SOURCE_ASAH_FARO_BACKEND.equals(
 				segmentsEntry.getSource()) ||
-			SegmentsEntryConstants.SOURCE_AUDIENCE.equals(
+			SegmentsEntryConstants.SOURCE_AUDIENCES_ENTRY.equals(
 				segmentsEntry.getSource())) {
 
 			return active;

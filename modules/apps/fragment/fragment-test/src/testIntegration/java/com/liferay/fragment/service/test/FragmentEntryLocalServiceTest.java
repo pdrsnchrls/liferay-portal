@@ -6,6 +6,7 @@
 package com.liferay.fragment.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.batch.engine.thread.local.BatchEngineThreadLocal;
 import com.liferay.change.tracking.configuration.CTSettingsConfiguration;
 import com.liferay.change.tracking.model.CTCollection;
 import com.liferay.change.tracking.service.CTCollectionLocalService;
@@ -13,12 +14,16 @@ import com.liferay.depot.constants.DepotConstants;
 import com.liferay.depot.model.DepotEntry;
 import com.liferay.depot.service.DepotEntryGroupRelLocalService;
 import com.liferay.depot.service.DepotEntryLocalService;
+import com.liferay.document.library.kernel.service.DLAppLocalService;
+import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
 import com.liferay.fragment.configuration.FragmentEntryVersionConfiguration;
 import com.liferay.fragment.configuration.FragmentServiceConfiguration;
 import com.liferay.fragment.constants.FragmentConstants;
+import com.liferay.fragment.constants.FragmentPortletKeys;
 import com.liferay.fragment.exception.DuplicateFragmentEntryExternalReferenceCodeException;
 import com.liferay.fragment.exception.FragmentEntryPreviewFileEntryIdException;
 import com.liferay.fragment.exception.NoSuchEntryException;
+import com.liferay.fragment.exception.RequiredFragmentEntryException;
 import com.liferay.fragment.model.FragmentCollection;
 import com.liferay.fragment.model.FragmentEntry;
 import com.liferay.fragment.model.FragmentEntryLink;
@@ -31,6 +36,7 @@ import com.liferay.fragment.util.comparator.FragmentEntryCreateDateComparator;
 import com.liferay.fragment.util.comparator.FragmentEntryNameComparator;
 import com.liferay.layout.test.util.ContentLayoutTestUtil;
 import com.liferay.layout.test.util.LayoutTestUtil;
+import com.liferay.petra.lang.CentralizedThreadLocal;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
@@ -45,6 +51,9 @@ import com.liferay.portal.kernel.portletfilerepository.PortletFileRepositoryUtil
 import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.service.GroupLocalServiceUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
+import com.liferay.portal.kernel.test.AssertUtils;
+import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
@@ -52,6 +61,7 @@ import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
+import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.FileUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
@@ -125,14 +135,17 @@ public class FragmentEntryLocalServiceTest {
 	public void testCopyFragmentEntry() throws Exception {
 		_testCopyFragmentEntry();
 		_testCopyFragmentEntryToDifferentCollection();
+		_testCopyFragmentEntryWithFragmentCollectionResourcesFromDifferentGroup();
 		_testCopyFragmentEntryWithInputType();
 	}
 
 	@Test
+	@TestInfo("LPD-119425")
 	public void testDeleteFragmentEntry() throws Exception {
 		_testDeleteFragmentEntry();
 		_testDeleteFragmentEntryByExternalReferenceCode();
 		_testDeleteFragmentEntryDraftByExternalReferenceCode();
+		_testDeleteFragmentEntryInUse();
 		_testDeleteFragmentEntryNonexistentByExternalReferenceCode();
 	}
 
@@ -202,7 +215,13 @@ public class FragmentEntryLocalServiceTest {
 	}
 
 	@Test
-	@TestInfo({"LPD-75909", "LPD-98882", "LPD-115706"})
+	@TestInfo("LPD-122242")
+	public void testPublishDraft() throws Exception {
+		_testPublishDraftWithPreviewFileEntryId();
+	}
+
+	@Test
+	@TestInfo({"LPD-75909", "LPD-98882", "LPD-115706", "LPD-122242"})
 	public void testUpdateFragmentEntry() throws Exception {
 		_testUpdateFragmentEntryFragmentCollectionId();
 		_testUpdateFragmentEntryName();
@@ -221,6 +240,7 @@ public class FragmentEntryLocalServiceTest {
 
 	private DepotEntry _addDesignLibraryDepotEntry() throws Exception {
 		return _depotEntryLocalService.addDepotEntry(
+			TestPropsValues.getUserId(),
 			HashMapBuilder.put(
 				LocaleUtil.getDefault(), RandomTestUtil.randomString()
 			).build(),
@@ -306,9 +326,38 @@ public class FragmentEntryLocalServiceTest {
 		}
 	}
 
+	private void _deleteFragmentEntry(
+			boolean batchImportInProcess, FragmentEntry fragmentEntry,
+			boolean layoutDataDeletionImportInProcess)
+		throws Exception {
+
+		try (SafeCloseable safeCloseable1 =
+				BatchEngineThreadLocal.setBatchImportInProcessWithSafeCloseable(
+					batchImportInProcess);
+			SafeCloseable safeCloseable2 =
+				_setLayoutDataDeletionImportInProcessWithSafeCloseable(
+					layoutDataDeletionImportInProcess)) {
+
+			_fragmentEntryLocalService.deleteFragmentEntry(fragmentEntry);
+		}
+	}
+
 	private String _read(String fileName) throws Exception {
 		return new String(
 			FileUtil.getBytes(getClass(), "dependencies/" + fileName));
+	}
+
+	private SafeCloseable
+		_setLayoutDataDeletionImportInProcessWithSafeCloseable(
+			boolean layoutDataDeletionImportInProcess) {
+
+		CentralizedThreadLocal<Boolean> centralizedThreadLocal =
+			ReflectionTestUtil.getFieldValue(
+				ExportImportThreadLocal.class,
+				"_layoutDataDeletionImportInProcess");
+
+		return centralizedThreadLocal.setWithSafeCloseable(
+			layoutDataDeletionImportInProcess);
 	}
 
 	private void _testAddFragmentEntry() throws Exception {
@@ -775,6 +824,54 @@ public class FragmentEntryLocalServiceTest {
 			copyFragmentEntry.getFragmentCollectionId());
 	}
 
+	private void _testCopyFragmentEntryWithFragmentCollectionResourcesFromDifferentGroup()
+		throws Exception {
+
+		String fileName = RandomTestUtil.randomString() + ".txt";
+
+		PortletFileRepositoryUtil.addPortletFileEntry(
+			_group.getGroupId(), TestPropsValues.getUserId(),
+			FragmentCollection.class.getName(),
+			_fragmentCollection.getFragmentCollectionId(),
+			FragmentPortletKeys.FRAGMENT,
+			_fragmentCollection.getResourcesFolderId(),
+			RandomTestUtil.randomBytes(), fileName, ContentTypes.TEXT_PLAIN,
+			false);
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(
+				_group.getGroupId(), TestPropsValues.getUserId());
+
+		FragmentEntry fragmentEntry =
+			_fragmentEntryLocalService.addFragmentEntry(
+				null, TestPropsValues.getUserId(), _group.getGroupId(),
+				_fragmentCollection.getFragmentCollectionId(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(),
+				"<img src=\"[resources:" + fileName + "]\" />",
+				RandomTestUtil.randomString(), false, StringPool.BLANK, null, 0,
+				false, false, FragmentConstants.TYPE_COMPONENT, null,
+				WorkflowConstants.STATUS_APPROVED, serviceContext);
+
+		Group group = GroupTestUtil.addGroup();
+
+		FragmentCollection targetFragmentCollection =
+			FragmentTestUtil.addFragmentCollection(group.getGroupId());
+
+		ServiceContextThreadLocal.pushServiceContext(serviceContext);
+
+		_fragmentEntryLocalService.copyFragmentEntry(
+			TestPropsValues.getUserId(), group.getGroupId(),
+			fragmentEntry.getFragmentEntryId(),
+			targetFragmentCollection.getFragmentCollectionId(), serviceContext);
+
+		ServiceContextThreadLocal.popServiceContext();
+
+		FileEntry fileEntry = targetFragmentCollection.getResource(fileName);
+
+		Assert.assertEquals(group.getGroupId(), fileEntry.getGroupId());
+	}
+
 	private void _testCopyFragmentEntryWithInputType() throws Exception {
 		ServiceContext serviceContext =
 			ServiceContextTestUtil.getServiceContext(
@@ -876,6 +973,38 @@ public class FragmentEntryLocalServiceTest {
 		_fragmentEntryLocalService.deleteFragmentEntry(
 			fragmentEntry.getExternalReferenceCode(),
 			fragmentEntry.getGroupId());
+
+		Assert.assertNull(
+			_fragmentEntryLocalService.fetchFragmentEntry(
+				fragmentEntry.getFragmentEntryId()));
+	}
+
+	private void _testDeleteFragmentEntryInUse() throws Exception {
+		FragmentEntry fragmentEntry = FragmentEntryTestUtil.addFragmentEntry(
+			_fragmentCollection.getFragmentCollectionId());
+
+		Layout layout = LayoutTestUtil.addTypeContentLayout(_group);
+
+		_addFragmentEntryLink(
+			fragmentEntry, layout,
+			_segmentsExperienceLocalService.fetchDefaultSegmentsExperienceId(
+				layout.getPlid()));
+
+		AssertUtils.assertFailure(
+			RequiredFragmentEntryException.class, null,
+			() -> _deleteFragmentEntry(false, fragmentEntry, false));
+		AssertUtils.assertFailure(
+			RequiredFragmentEntryException.class, null,
+			() -> _deleteFragmentEntry(false, fragmentEntry, true));
+		AssertUtils.assertFailure(
+			RequiredFragmentEntryException.class, null,
+			() -> _deleteFragmentEntry(true, fragmentEntry, false));
+
+		Assert.assertNotNull(
+			_fragmentEntryLocalService.fetchFragmentEntry(
+				fragmentEntry.getFragmentEntryId()));
+
+		_deleteFragmentEntry(true, fragmentEntry, true);
 
 		Assert.assertNull(
 			_fragmentEntryLocalService.fetchFragmentEntry(
@@ -989,8 +1118,7 @@ public class FragmentEntryLocalServiceTest {
 			"Entry", QueryUtil.ALL_POS, QueryUtil.ALL_POS,
 			FragmentEntryCreateDateComparator.getInstance(false));
 
-		FragmentEntry lastFragmentEntry = fragmentEntries.get(
-			fragmentEntries.size() - 1);
+		FragmentEntry lastFragmentEntry = fragmentEntries.getLast();
 
 		Assert.assertEquals(
 			fragmentEntries.toString(), fragmentEntry.getName(),
@@ -1029,8 +1157,7 @@ public class FragmentEntryLocalServiceTest {
 			"Entry", QueryUtil.ALL_POS, QueryUtil.ALL_POS,
 			FragmentEntryNameComparator.getInstance(false));
 
-		FragmentEntry lastFragmentEntry = fragmentEntries.get(
-			fragmentEntries.size() - 1);
+		FragmentEntry lastFragmentEntry = fragmentEntries.getLast();
 
 		Assert.assertEquals(
 			fragmentEntries.toString(), fragmentEntry.getName(),
@@ -1068,6 +1195,54 @@ public class FragmentEntryLocalServiceTest {
 		Assert.assertEquals(
 			actualFragmentEntries.toString(),
 			originalFragmentEntries.size() + 2, actualFragmentEntries.size());
+	}
+
+	private void _testPublishDraftWithPreviewFileEntryId() throws Exception {
+		FragmentEntry fragmentEntry = FragmentEntryTestUtil.addFragmentEntry(
+			_fragmentCollection.getFragmentCollectionId());
+
+		FileEntry previewFileEntry1 = FragmentTestUtil.addPreviewFileEntry(
+			_group.getGroupId());
+
+		fragmentEntry = _updateFragmentEntry(
+			fragmentEntry, previewFileEntry1.getFileEntryId(),
+			WorkflowConstants.STATUS_APPROVED);
+
+		fragmentEntry = _fragmentEntryLocalService.publishDraft(
+			_fragmentEntryLocalService.getDraft(
+				fragmentEntry.getFragmentEntryId()));
+
+		Assert.assertEquals(
+			previewFileEntry1.getFileEntryId(),
+			fragmentEntry.getPreviewFileEntryId());
+
+		Assert.assertNotNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry1.getFileEntryId()));
+
+		FragmentEntry draftFragmentEntry = _fragmentEntryLocalService.getDraft(
+			fragmentEntry.getFragmentEntryId());
+
+		FileEntry previewFileEntry2 = FragmentTestUtil.addPreviewFileEntry(
+			_group.getGroupId());
+
+		draftFragmentEntry = _fragmentEntryLocalService.updateFragmentEntry(
+			draftFragmentEntry.getFragmentEntryId(),
+			previewFileEntry2.getFileEntryId());
+
+		fragmentEntry = _fragmentEntryLocalService.publishDraft(
+			draftFragmentEntry);
+
+		Assert.assertEquals(
+			previewFileEntry1.getFileEntryId(),
+			fragmentEntry.getPreviewFileEntryId());
+
+		Assert.assertNotNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry1.getFileEntryId()));
+		Assert.assertNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry2.getFileEntryId()));
 	}
 
 	private void _testUpdateFragmentEntryFragmentCollectionId()
@@ -1404,21 +1579,110 @@ public class FragmentEntryLocalServiceTest {
 
 		FragmentEntry fragmentEntry = FragmentEntryTestUtil.addFragmentEntry(
 			_fragmentCollection.getFragmentCollectionId());
-		FileEntry previewFileEntry = FragmentTestUtil.addPreviewFileEntry(
+
+		FileEntry previewFileEntry1 = FragmentTestUtil.addPreviewFileEntry(
 			_group.getGroupId());
 
-		fragmentEntry = _fragmentEntryLocalService.updateFragmentEntry(
-			TestPropsValues.getUserId(), fragmentEntry.getFragmentEntryId(),
-			fragmentEntry.getFragmentCollectionId(), fragmentEntry.getName(),
-			fragmentEntry.getCss(), fragmentEntry.getHtml(),
-			fragmentEntry.getJs(), fragmentEntry.isCacheable(),
-			fragmentEntry.getConfiguration(), fragmentEntry.getIcon(),
-			previewFileEntry.getFileEntryId(), fragmentEntry.isReadOnly(),
-			fragmentEntry.getTypeOptions(), fragmentEntry.getStatus());
+		fragmentEntry = _updateFragmentEntry(
+			fragmentEntry, previewFileEntry1.getFileEntryId(),
+			WorkflowConstants.STATUS_APPROVED);
+
+		Assert.assertNotNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry1.getFileEntryId()));
+
+		FileEntry previewFileEntry2 = FragmentTestUtil.addPreviewFileEntry(
+			_group.getGroupId());
+
+		fragmentEntry = _updateFragmentEntry(
+			fragmentEntry, previewFileEntry2.getFileEntryId(),
+			WorkflowConstants.STATUS_APPROVED);
 
 		Assert.assertEquals(
-			previewFileEntry.getFileEntryId(),
+			previewFileEntry2.getFileEntryId(),
 			fragmentEntry.getPreviewFileEntryId());
+
+		Assert.assertNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry1.getFileEntryId()));
+
+		FragmentEntry draftFragmentEntry = _fragmentEntryLocalService.getDraft(
+			fragmentEntry.getFragmentEntryId());
+
+		FileEntry previewFileEntry3 = FragmentTestUtil.addPreviewFileEntry(
+			_group.getGroupId());
+
+		draftFragmentEntry = _fragmentEntryLocalService.updateDraft(
+			_updateFragmentEntry(
+				draftFragmentEntry, previewFileEntry3.getFileEntryId(),
+				WorkflowConstants.STATUS_DRAFT));
+
+		Assert.assertEquals(
+			previewFileEntry3.getFileEntryId(),
+			draftFragmentEntry.getPreviewFileEntryId());
+
+		fragmentEntry = _fragmentEntryLocalService.getFragmentEntry(
+			fragmentEntry.getFragmentEntryId());
+
+		Assert.assertEquals(
+			previewFileEntry2.getFileEntryId(),
+			fragmentEntry.getPreviewFileEntryId());
+
+		Assert.assertNotNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry2.getFileEntryId()));
+
+		FileEntry previewFileEntry4 = FragmentTestUtil.addPreviewFileEntry(
+			_group.getGroupId());
+
+		draftFragmentEntry = _fragmentEntryLocalService.updateDraft(
+			_updateFragmentEntry(
+				draftFragmentEntry, previewFileEntry4.getFileEntryId(),
+				WorkflowConstants.STATUS_DRAFT));
+
+		Assert.assertEquals(
+			previewFileEntry4.getFileEntryId(),
+			draftFragmentEntry.getPreviewFileEntryId());
+
+		Assert.assertNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry3.getFileEntryId()));
+		Assert.assertNotNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry4.getFileEntryId()));
+
+		FileEntry previewFileEntry5 = FragmentTestUtil.addPreviewFileEntry(
+			_group.getGroupId());
+
+		fragmentEntry = _updateFragmentEntry(
+			draftFragmentEntry, previewFileEntry5.getFileEntryId(),
+			WorkflowConstants.STATUS_APPROVED);
+
+		Assert.assertEquals(
+			previewFileEntry5.getFileEntryId(),
+			fragmentEntry.getPreviewFileEntryId());
+
+		Assert.assertNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry2.getFileEntryId()));
+		Assert.assertNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry4.getFileEntryId()));
+		Assert.assertNotNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry5.getFileEntryId()));
+
+		draftFragmentEntry = _fragmentEntryLocalService.getDraft(
+			fragmentEntry.getFragmentEntryId());
+
+		fragmentEntry = _updateFragmentEntry(
+			draftFragmentEntry, 0, WorkflowConstants.STATUS_APPROVED);
+
+		Assert.assertEquals(0, fragmentEntry.getPreviewFileEntryId());
+
+		Assert.assertNull(
+			_dlAppLocalService.fetchFileEntry(
+				previewFileEntry5.getFileEntryId()));
 	}
 
 	private void _testUpdateFragmentEntryWithPropagateChanges()
@@ -1521,6 +1785,20 @@ public class FragmentEntryLocalServiceTest {
 		}
 	}
 
+	private FragmentEntry _updateFragmentEntry(
+			FragmentEntry fragmentEntry, long previewFileEntryId, int status)
+		throws Exception {
+
+		return _fragmentEntryLocalService.updateFragmentEntry(
+			TestPropsValues.getUserId(), fragmentEntry.getFragmentEntryId(),
+			fragmentEntry.getFragmentCollectionId(), fragmentEntry.getName(),
+			fragmentEntry.getCss(), fragmentEntry.getHtml(),
+			fragmentEntry.getJs(), fragmentEntry.isCacheable(),
+			fragmentEntry.getConfiguration(), fragmentEntry.getIcon(),
+			previewFileEntryId, fragmentEntry.isReadOnly(),
+			fragmentEntry.getTypeOptions(), status);
+	}
+
 	private void _updateFragmentEntry(FragmentEntry fragmentEntry, String name)
 		throws Exception {
 
@@ -1540,6 +1818,9 @@ public class FragmentEntryLocalServiceTest {
 
 	@Inject
 	private DepotEntryLocalService _depotEntryLocalService;
+
+	@Inject
+	private DLAppLocalService _dlAppLocalService;
 
 	private FragmentCollection _fragmentCollection;
 

@@ -2,10 +2,11 @@ import * as API from 'shared/api';
 import AccountProfile from '../AccountProfile';
 import DataSourcesProvider from 'shared/context/dataSources';
 import React from 'react';
-import {cleanup, fireEvent, render, screen} from 'test/render';
+import {fireEvent, render, screen} from 'test/render';
 import {mockSegment} from 'test/data';
 import {Segment} from 'shared/util/records';
 import {SegmentCategories, SegmentStates} from 'shared/util/constants';
+import {WorkspacePage} from 'test/mock-page-context';
 
 type FakeFilter = {
 	id: string;
@@ -46,21 +47,23 @@ jest.mock('shared/hooks/useTimeZone', () => ({
 
 const renderAccountProfile = (data = {}) =>
 	render(
-		<DataSourcesProvider groupId="23">
-			<AccountProfile
-				channelId="123"
-				groupId="23"
-				segment={
-					new Segment(
-						mockSegment(0, {
-							externalReferenceCode: 'my-erc',
-							segmentCategory: SegmentCategories.Account,
-							...data,
-						})
-					)
-				}
-			/>
-		</DataSourcesProvider>
+		<WorkspacePage channelId="123" params={{id: '0'}}>
+			<DataSourcesProvider groupId="23">
+				<AccountProfile
+					channelId="123"
+					groupId="23"
+					segment={
+						new Segment(
+							mockSegment(0, {
+								externalReferenceCode: 'my-erc',
+								segmentCategory: SegmentCategories.Account,
+								...data,
+							})
+						)
+					}
+				/>
+			</DataSourcesProvider>
+		</WorkspacePage>
 	);
 
 describe('AccountProfile', () => {
@@ -69,8 +72,6 @@ describe('AccountProfile', () => {
 		lastDataSetId = undefined;
 		lastFilters = undefined;
 	});
-
-	afterEach(cleanup);
 
 	it('should render the segment name, its type and its external reference code', () => {
 		renderAccountProfile();
@@ -116,10 +117,8 @@ describe('AccountProfile', () => {
 		fireEvent.click(screen.getByRole('button', {name: /^menu$/i}));
 
 		expect(
-			screen
-				.getByRole('menuitem', {name: /^edit segment$/i})
-				.getAttribute('href')
-		).toMatch(/\/segments\/0\/edit$/);
+			screen.getByRole('menuitem', {name: /^edit segment$/i})
+		).toHaveAttribute('href', '/edit-segment?id=0');
 	});
 
 	it('should list the accounts matching the segment', async () => {

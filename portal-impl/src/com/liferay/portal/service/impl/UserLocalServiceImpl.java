@@ -31,10 +31,10 @@ import com.liferay.portal.kernel.cache.transactional.TransactionalPortalCacheUti
 import com.liferay.portal.kernel.change.tracking.CTAware;
 import com.liferay.portal.kernel.change.tracking.CTCollectionThreadLocal;
 import com.liferay.portal.kernel.dao.jdbc.AutoBatchPreparedStatementUtil;
+import com.liferay.portal.kernel.dao.jdbc.DataAccess;
 import com.liferay.portal.kernel.dao.orm.EntityCache;
 import com.liferay.portal.kernel.dao.orm.EntityCacheUtil;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
-import com.liferay.portal.kernel.dao.orm.Session;
 import com.liferay.portal.kernel.dao.orm.WildcardMode;
 import com.liferay.portal.kernel.exception.CompanyMaxUsersException;
 import com.liferay.portal.kernel.exception.ContactBirthdayException;
@@ -112,6 +112,8 @@ import com.liferay.portal.kernel.security.auth.FullNameValidator;
 import com.liferay.portal.kernel.security.auth.PasswordModificationThreadLocal;
 import com.liferay.portal.kernel.security.auth.ScreenNameGenerator;
 import com.liferay.portal.kernel.security.auth.ScreenNameValidator;
+import com.liferay.portal.kernel.security.fips.FIPSAuditEventFactory;
+import com.liferay.portal.kernel.security.fips.FIPSAuditUtil;
 import com.liferay.portal.kernel.security.fips.FIPSModeValidator;
 import com.liferay.portal.kernel.security.ldap.LDAPSettingsUtil;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
@@ -134,7 +136,6 @@ import com.liferay.portal.kernel.service.PortletPreferencesLocalService;
 import com.liferay.portal.kernel.service.RecentLayoutBranchLocalService;
 import com.liferay.portal.kernel.service.RecentLayoutRevisionLocalService;
 import com.liferay.portal.kernel.service.RecentLayoutSetBranchLocalService;
-import com.liferay.portal.kernel.service.RememberMeTokenLocalService;
 import com.liferay.portal.kernel.service.ResourceLocalService;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
@@ -151,8 +152,6 @@ import com.liferay.portal.kernel.service.persistence.TicketPersistence;
 import com.liferay.portal.kernel.service.persistence.UserGroupRolePersistence;
 import com.liferay.portal.kernel.systemevent.SystemEvent;
 import com.liferay.portal.kernel.transaction.Propagation;
-import com.liferay.portal.kernel.transaction.TransactionConfig;
-import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.portal.kernel.transaction.Transactional;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.BatchProcessor;
@@ -1217,8 +1216,6 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 			autoScreenName = true;
 		}
 
-		// PLACEHOLDER 01
-
 		long userId = counterLocalService.increment();
 
 		EmailAddressGenerator emailAddressGenerator =
@@ -1540,16 +1537,10 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 					usersMap.values());
 
 				try {
-					TransactionInvokerUtil.invoke(
-						_transactionConfig,
-						() -> {
-							_updateLastLogin(deduplicatedUsers);
-
-							return null;
-						});
+					_updateLastLogin(deduplicatedUsers);
 				}
-				catch (Throwable throwable) {
-					_log.error(throwable);
+				catch (Exception exception) {
+					_log.error(exception);
 				}
 			},
 			UserLocalServiceImpl.class.getName());
@@ -1687,8 +1678,8 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 		}
 
 		if (user == null) {
-			user = userPersistence.fetchByPrimaryKey(
-				GetterUtil.getLong(userName));
+			user = userPersistence.fetchByC_U(
+				companyId, GetterUtil.getLong(userName));
 		}
 
 		if ((user == null) || !isUserAllowedToAuthenticate(user)) {
@@ -2081,7 +2072,11 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 	public void deletePortrait(long userId) throws PortalException {
 		User user = userPersistence.findByPrimaryKey(userId);
 
-		PortalUtil.updateImageId(user, false, null, "portraitId", 0, 0, 0);
+		PortalUtil.updateImageId(
+			user.getCompanyId(), user.getPortraitId(), user::setPortraitId,
+			false, null, 0, 0, 0);
+
+		userPersistence.update(user);
 	}
 
 	/**
@@ -2328,11 +2323,6 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 		_recentLayoutSetBranchLocalService.deleteUserRecentLayoutSetBranches(
 			user.getUserId());
 
-		// Remember me tokens
-
-		_rememberMeTokenLocalService.deleteUserRememberMeTokens(
-			user.getUserId());
-
 		// Resources
 
 		_resourceLocalService.deleteResource(
@@ -2505,7 +2495,7 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 					" and facebook ID ", facebookId));
 		}
 
-		return users.get(users.size() - 1);
+		return users.getLast();
 	}
 
 	/**
@@ -2543,7 +2533,7 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 			_log.warn("More than one user uses portrait ID " + portraitId);
 		}
 
-		return users.get(users.size() - 1);
+		return users.getLast();
 	}
 
 	/**
@@ -3788,16 +3778,10 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 		}
 
 		try {
-			FullNameGenerator fullNameGenerator =
-				FullNameGeneratorFactory.getInstance();
-
-			String fullName = fullNameGenerator.getFullName(
-				firstName, middleName, lastName);
-
 			SearchContext searchContext = buildSearchContext(
-				companyId, firstName, middleName, lastName, fullName,
-				screenName, emailAddress, null, null, null, null, null, status,
-				params, true, QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
+				companyId, firstName, middleName, lastName, null, screenName,
+				emailAddress, null, null, null, null, null, status, params,
+				andSearch, QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
 
 			return (int)indexer.searchCount(searchContext);
 		}
@@ -5386,8 +5370,8 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 			_userFileUploadsSettingsSnapshot.get();
 
 		PortalUtil.updateImageId(
-			user, true, bytes, "portraitId",
-			userFileUploadsSettings.getImageMaxSize(),
+			user.getCompanyId(), user.getPortraitId(), user::setPortraitId,
+			true, bytes, userFileUploadsSettings.getImageMaxSize(),
 			userFileUploadsSettings.getImageMaxHeight(),
 			userFileUploadsSettings.getImageMaxWidth());
 
@@ -5674,7 +5658,8 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 			_userFileUploadsSettingsSnapshot.get();
 
 		PortalUtil.updateImageId(
-			user, hasPortrait, portraitBytes, "portraitId",
+			user.getCompanyId(), user.getPortraitId(), user::setPortraitId,
+			hasPortrait, portraitBytes,
 			userFileUploadsSettings.getImageMaxSize(),
 			userFileUploadsSettings.getImageMaxHeight(),
 			userFileUploadsSettings.getImageMaxWidth());
@@ -6097,30 +6082,53 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 
 		// Authenticate against the User_ table
 
-		boolean passwordReset = false;
-
 		if (authResult == Authenticator.SKIP_LIFERAY_CHECK) {
 			authResult = Authenticator.SUCCESS;
 		}
 		else if ((authResult == Authenticator.SUCCESS) &&
 				 PropsValues.AUTH_PIPELINE_ENABLE_LIFERAY_CHECK) {
 
-			boolean authenticated = PwdAuthenticator.authenticate(
-				login, password, user.getPassword());
+			if (FIPSModeValidator.isNotAllowedEncryptedPassword(
+					user.getPassword())) {
 
-			if (authenticated) {
-				if (FIPSModeValidator.isNotAllowedPassword(password)) {
-					passwordReset = true;
+				if (PwdAuthenticator.authenticateByMAC(login, password)) {
+					authResult = Authenticator.SUCCESS;
 				}
-				else if (!StringUtil.equalsIgnoreCase(
-							PasswordEncryptorUtil.
-								getEncryptedPasswordAlgorithmSettings(
-									user.getPassword()),
-							_PASSWORDS_ENCRYPTION_ALGORITHM)) {
+				else {
+					PwdAuthenticator.pretendToAuthenticate();
+
+					_sendPassword(user);
+
+					authResult = Authenticator.FAILURE;
+				}
+			}
+			else if (FIPSModeValidator.isNotAllowedPassword(password)) {
+				PwdAuthenticator.pretendToAuthenticate();
+
+				authResult = Authenticator.FAILURE;
+			}
+			else if (PwdAuthenticator.authenticate(
+						login, password, user.getPassword())) {
+
+				String encryptedPasswordAlgorithmSettings =
+					PasswordEncryptorUtil.getEncryptedPasswordAlgorithmSettings(
+						user.getPassword());
+
+				if (!StringUtil.equalsIgnoreCase(
+						encryptedPasswordAlgorithmSettings,
+						_PASSWORDS_ENCRYPTION_ALGORITHM)) {
 
 					user.setPassword(
 						PasswordEncryptorUtil.encrypt(
 							password, user.getPassword(), true));
+
+					if (PropsValues.FIPS_ENABLED) {
+						FIPSAuditUtil.write(
+							FIPSAuditEventFactory.createPasswordRehash(
+								encryptedPasswordAlgorithmSettings,
+								_PASSWORDS_ENCRYPTION_ALGORITHM,
+								String.valueOf(user.getUserId())));
+					}
 				}
 
 				authResult = Authenticator.SUCCESS;
@@ -6161,10 +6169,6 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 					companyId, authType, login, user, headerMap, parameterMap);
 
 				throw portalException;
-			}
-
-			if (passwordReset) {
-				user.setPasswordReset(true);
 			}
 		}
 
@@ -7575,6 +7579,81 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 		}
 	}
 
+	private void _sendPassword(User user) throws PortalException {
+		Company company = _companyPersistence.findByPrimaryKey(
+			user.getCompanyId());
+
+		if (!company.isSendPasswordResetLink()) {
+			if (_log.isWarnEnabled()) {
+				_log.warn(
+					StringBundler.concat(
+						"Unable to send the password reset email to user ",
+						user.getUserId(),
+						" because password reset links are disabled"));
+			}
+
+			return;
+		}
+
+		PasswordPolicy passwordPolicy = user.getPasswordPolicy();
+
+		if ((passwordPolicy == null) || !passwordPolicy.isChangeable()) {
+			if (_log.isWarnEnabled()) {
+				_log.warn(
+					StringBundler.concat(
+						"Unable to send the password reset email to user ",
+						user.getUserId(),
+						" because the password policy is not changeable"));
+			}
+
+			return;
+		}
+
+		ServiceContext serviceContext =
+			ServiceContextThreadLocal.getServiceContext();
+
+		if ((serviceContext == null) ||
+			Validator.isNull(serviceContext.getPortalURL())) {
+
+			if (_log.isWarnEnabled()) {
+				_log.warn(
+					StringBundler.concat(
+						"Unable to send the password reset email to user ",
+						user.getUserId(),
+						" because the request has no portal URL"));
+			}
+
+			return;
+		}
+
+		List<Ticket> tickets = _ticketPersistence.findByC_C_C_T(
+			user.getCompanyId(),
+			_classNameLocalService.getClassNameId(User.class.getName()),
+			user.getUserId(), TicketConstants.TYPE_PASSWORD);
+
+		for (Ticket ticket : tickets) {
+			if (!ticket.isExpired()) {
+				return;
+			}
+		}
+
+		FIPSAuditUtil.write(
+			FIPSAuditEventFactory.createPasswordResetNotification(
+				String.valueOf(user.getUserId())));
+
+		try {
+			userLocalService.sendPassword(
+				user.getCompanyId(), user.getEmailAddress(), null, null, null,
+				null, serviceContext);
+		}
+		catch (Exception exception) {
+			_log.error(
+				"Unable to send the password reset email to user " +
+					user.getUserId(),
+				exception);
+		}
+	}
+
 	private Timestamp _toSQLTimestamp(Date date) {
 		return new Timestamp(date.getTime());
 	}
@@ -7683,7 +7762,7 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 		}
 	}
 
-	private void _updateLastLogin(List<User> users) {
+	private void _updateLastLogin(List<User> users) throws SQLException {
 		if (PropsValues.DATABASE_PARTITION_ENABLED) {
 			Map<Long, List<User>> companyUsersMap = new HashMap<>();
 
@@ -7699,33 +7778,18 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 
 				_companyLocalService.forEachCompanyId(
 					companyId -> {
-						Session session = null;
+						try (Connection connection =
+								DataAccess.getConnection()) {
 
-						try {
-							session = userPersistence.openSession();
-
-							session.apply(
-								connection -> _updateLastLogin(
-									connection, entry.getValue()));
-						}
-						finally {
-							userPersistence.closeSession(session);
+							_updateLastLogin(connection, entry.getValue());
 						}
 					},
 					new long[] {entry.getKey()});
 			}
 		}
 		else {
-			Session session = null;
-
-			try {
-				session = userPersistence.openSession();
-
-				session.apply(
-					connection -> _updateLastLogin(connection, users));
-			}
-			finally {
-				userPersistence.closeSession(session);
+			try (Connection connection = DataAccess.getConnection()) {
+				_updateLastLogin(connection, users);
 			}
 		}
 	}
@@ -7747,9 +7811,6 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 	private static final Log _log = LogFactoryUtil.getLog(
 		UserLocalServiceImpl.class);
 
-	private static final TransactionConfig _transactionConfig =
-		TransactionConfig.Factory.create(
-			Propagation.SUPPORTS, new Class<?>[] {Exception.class});
 	private static final Snapshot<UserFileUploadsSettings>
 		_userFileUploadsSettingsSnapshot = new Snapshot<>(
 			UserLocalServiceImpl.class, UserFileUploadsSettings.class);
@@ -7834,9 +7895,6 @@ public class UserLocalServiceImpl extends UserLocalServiceBaseImpl {
 	@BeanReference(type = RecentLayoutSetBranchLocalService.class)
 	private RecentLayoutSetBranchLocalService
 		_recentLayoutSetBranchLocalService;
-
-	@BeanReference(type = RememberMeTokenLocalService.class)
-	private RememberMeTokenLocalService _rememberMeTokenLocalService;
 
 	@BeanReference(type = ResourceLocalService.class)
 	private ResourceLocalService _resourceLocalService;

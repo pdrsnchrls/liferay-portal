@@ -10,7 +10,7 @@
 		id="${namespace + 'facetCustomPanel'}"
 		markupView="lexicon"
 		persistState=true
-		title="${customFacetDisplayContext.getDisplayCaption()}"
+		title="${htmlUtil.escapeAttribute(customFacetDisplayContext.getDisplayCaption())}"
 	>
 		<#if !customFacetDisplayContext.isNothingSelected()>
 			<@clay.button
@@ -67,7 +67,7 @@
 						<@liferay_ui["message"] key="${htmlUtil.escape(customRangeBucketDisplayContext.getBucketText())}" />
 					</#if>
 
-					<#if customRangeBucketDisplayContext.isSelected()>
+					<#if customRangeBucketDisplayContext.isFrequencyVisible() && customRangeBucketDisplayContext.isSelected()>
 						<div class="term-count">
 							(${customRangeBucketDisplayContext.getFrequency()})
 						</div>

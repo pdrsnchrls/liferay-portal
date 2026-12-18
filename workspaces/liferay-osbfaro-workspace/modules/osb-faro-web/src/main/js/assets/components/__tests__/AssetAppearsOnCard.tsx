@@ -4,7 +4,7 @@ import React from 'react';
 import {Accessor, AssetAppearsOnCard} from '../AssetAppearsOnCard';
 import {ApolloProvider} from '@apollo/client';
 import {AssetTypes} from 'shared/util/constants';
-import {cleanup, render} from '@testing-library/react';
+import {render} from '@testing-library/react';
 import {EmptyStateLink, EmptyStateText} from '../AssetAppearsOnCard';
 import {
 	mockAssetAppearsOnReq,
@@ -14,21 +14,8 @@ import {
 import {MockedProvider} from '@apollo/client/testing';
 import {Provider} from 'react-redux';
 import {RangeKeyTimeRanges} from 'shared/util/constants';
-import {MemoryRouter} from 'react-router-dom';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({
-		assetId: 'myBlogId',
-		channelId: '123',
-		groupId: '456',
-		query: {
-			rangeKey: RangeKeyTimeRanges.Last30Days,
-		},
-		title: 'Blog Title',
-	}),
-}));
+import {WorkspacePage} from 'test/mock-page-context';
 
 const WrappedComponent = ({
 	accessors,
@@ -47,7 +34,15 @@ const WrappedComponent = ({
 }) => (
 	<Provider store={mockStore()}>
 		<ApolloProvider client={client}>
-			<MemoryRouter>
+			<WorkspacePage
+				channelId="123"
+				groupId="456"
+				params={{
+					assetId: 'myBlogId',
+					rangeKey: RangeKeyTimeRanges.Last30Days,
+					title: 'Blog Title',
+				}}
+			>
 				<MockedProvider
 					mocks={[
 						mockTimeRangeReq(),
@@ -69,14 +64,12 @@ const WrappedComponent = ({
 						emptyStateText={emptyStateText}
 					/>
 				</MockedProvider>
-			</MemoryRouter>
+			</WorkspacePage>
 		</ApolloProvider>
 	</Provider>
 );
 
 describe('AssetAppearsOnCard', () => {
-	afterEach(cleanup);
-
 	it('should render a missing page name and canonical URL as no data', async () => {
 		const assetAppearsOnMock = mockAssetAppearsOnReq({
 			assetType: AssetTypes.Blog.toUpperCase(),

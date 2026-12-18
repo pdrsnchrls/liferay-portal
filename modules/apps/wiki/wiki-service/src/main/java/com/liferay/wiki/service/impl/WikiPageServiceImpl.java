@@ -35,7 +35,6 @@ import com.liferay.rss.model.SyndContent;
 import com.liferay.rss.model.SyndEntry;
 import com.liferay.rss.model.SyndFeed;
 import com.liferay.rss.model.SyndLink;
-import com.liferay.rss.model.SyndModelFactory;
 import com.liferay.rss.util.RSSUtil;
 import com.liferay.subscription.service.SubscriptionLocalService;
 import com.liferay.wiki.configuration.WikiGroupServiceConfiguration;
@@ -257,6 +256,8 @@ public class WikiPageServiceImpl extends WikiPageServiceBaseImpl {
 		_wikiPageModelResourcePermission.check(
 			getPermissionChecker(), page, ActionKeys.DELETE);
 
+		_checkPermission(page);
+
 		wikiPageLocalService.deletePage(page);
 	}
 
@@ -281,8 +282,8 @@ public class WikiPageServiceImpl extends WikiPageServiceBaseImpl {
 	public void deletePageAttachments(long nodeId, String title)
 		throws PortalException {
 
-		WikiPage page = wikiPagePersistence.findByN_T_First(
-			nodeId, title, null);
+		WikiPage page = wikiPagePersistence.fetchByN_T_H_First(
+			nodeId, title, true, null);
 
 		if (page == null) {
 			return;
@@ -312,8 +313,12 @@ public class WikiPageServiceImpl extends WikiPageServiceBaseImpl {
 	public void deleteTrashPageAttachments(long nodeId, String title)
 		throws PortalException {
 
-		WikiPage page = wikiPagePersistence.findByN_T_First(
-			nodeId, title, null);
+		WikiPage page = wikiPagePersistence.fetchByN_T_H_First(
+			nodeId, title, true, null);
+
+		if (page == null) {
+			return;
+		}
 
 		_wikiPageModelResourcePermission.check(
 			getPermissionChecker(), page, ActionKeys.DELETE);
@@ -778,10 +783,17 @@ public class WikiPageServiceImpl extends WikiPageServiceBaseImpl {
 	public WikiPage movePageToTrash(long nodeId, String title, double version)
 		throws PortalException {
 
-		WikiPage page = wikiPagePersistence.findByN_T_V(nodeId, title, version);
+		WikiPage headPage = wikiPagePersistence.fetchByN_T_H_First(
+			nodeId, title, true, null);
+
+		if (headPage == null) {
+			return null;
+		}
 
 		_wikiPageModelResourcePermission.check(
-			getPermissionChecker(), page, ActionKeys.DELETE);
+			getPermissionChecker(), headPage, ActionKeys.DELETE);
+
+		WikiPage page = wikiPagePersistence.findByN_T_V(nodeId, title, version);
 
 		return wikiPageLocalService.movePageToTrash(getUserId(), page);
 	}
@@ -895,6 +907,28 @@ public class WikiPageServiceImpl extends WikiPageServiceBaseImpl {
 			format, parentTitle, redirectTitle, serviceContext);
 	}
 
+	private void _checkPermission(WikiPage page) throws PortalException {
+		for (WikiPage childPage :
+				wikiPagePersistence.findByN_P(
+					page.getNodeId(), page.getTitle())) {
+
+			_wikiPageModelResourcePermission.check(
+				getPermissionChecker(), childPage, ActionKeys.DELETE);
+
+			_checkPermission(childPage);
+		}
+
+		for (WikiPage redirectorPage :
+				wikiPagePersistence.findByN_R(
+					page.getNodeId(), page.getTitle())) {
+
+			_wikiPageModelResourcePermission.check(
+				getPermissionChecker(), redirectorPage, ActionKeys.DELETE);
+
+			_checkPermission(redirectorPage);
+		}
+	}
+
 	private String _exportToRSS(
 			String name, String description, String type, double version,
 			String displayStyle, String feedURL, String entryURL,
@@ -902,7 +936,7 @@ public class WikiPageServiceImpl extends WikiPageServiceBaseImpl {
 			Locale locale)
 		throws PortalException {
 
-		SyndFeed syndFeed = _syndModelFactory.createSyndFeed();
+		SyndFeed syndFeed = new SyndFeed();
 
 		syndFeed.setDescription(description);
 
@@ -915,11 +949,11 @@ public class WikiPageServiceImpl extends WikiPageServiceBaseImpl {
 		StringBundler sb = new StringBundler(6);
 
 		for (WikiPage page : pages) {
-			SyndEntry syndEntry = _syndModelFactory.createSyndEntry();
+			SyndEntry syndEntry = new SyndEntry();
 
 			syndEntry.setAuthor(_portal.getUserName(page));
 
-			SyndContent syndContent = _syndModelFactory.createSyndContent();
+			SyndContent syndContent = new SyndContent();
 
 			syndContent.setType(RSSUtil.ENTRY_TYPE_DEFAULT);
 
@@ -1028,7 +1062,7 @@ public class WikiPageServiceImpl extends WikiPageServiceBaseImpl {
 
 		syndFeed.setLinks(syndLinks);
 
-		SyndLink syndLinkSelf = _syndModelFactory.createSyndLink();
+		SyndLink syndLinkSelf = new SyndLink();
 
 		syndLinks.add(syndLinkSelf);
 
@@ -1083,9 +1117,6 @@ public class WikiPageServiceImpl extends WikiPageServiceBaseImpl {
 
 	@Reference
 	private SubscriptionLocalService _subscriptionLocalService;
-
-	@Reference
-	private SyndModelFactory _syndModelFactory;
 
 	@Reference
 	private WikiEngineRenderer _wikiEngineRenderer;

@@ -13,18 +13,15 @@ import com.liferay.commerce.discount.service.CommerceDiscountAccountRelLocalServ
 import com.liferay.commerce.discount.service.CommerceDiscountCommerceAccountGroupRelLocalService;
 import com.liferay.commerce.discount.service.CommerceDiscountLocalService;
 import com.liferay.commerce.discount.service.CommerceDiscountOrderTypeRelLocalService;
-import com.liferay.commerce.discount.target.CommerceDiscountOrderTarget;
 import com.liferay.commerce.discount.target.CommerceDiscountProductTarget;
 import com.liferay.commerce.discount.target.CommerceDiscountTarget;
 import com.liferay.commerce.discount.target.CommerceDiscountTargetRegistry;
-import com.liferay.commerce.model.CommerceOrder;
 import com.liferay.commerce.product.model.CPDefinition;
 import com.liferay.commerce.product.model.CommerceChannel;
 import com.liferay.commerce.product.model.CommerceChannelRel;
 import com.liferay.commerce.product.service.CPDefinitionLocalService;
 import com.liferay.commerce.product.service.CommerceChannelLocalService;
 import com.liferay.commerce.product.service.CommerceChannelRelLocalService;
-import com.liferay.commerce.service.CommerceOrderLocalService;
 import com.liferay.osgi.service.tracker.collections.ActivationScope;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerList;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerListFactory;
@@ -50,8 +47,7 @@ import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
-import com.liferay.portal.search.filter.FilterBuilders;
-import com.liferay.portal.search.filter.TermsSetFilterBuilder;
+import com.liferay.portal.search.filter.TermsSetFilter;
 
 import jakarta.portlet.PortletRequest;
 import jakarta.portlet.PortletResponse;
@@ -143,25 +139,22 @@ public class CommerceDiscountIndexer extends BaseIndexer<CommerceDiscount> {
 				commerceAccountGroupIds = new long[0];
 			}
 
-			TermsSetFilterBuilder termsSetFilterBuilder =
-				_filterBuilders.termsSetFilterBuilder();
-
-			termsSetFilterBuilder.setFieldName("commerceAccountGroupIds");
-			termsSetFilterBuilder.setMinimumShouldMatchField(
-				"commerceAccountGroupIds_required_matches");
-			termsSetFilterBuilder.setValues(
+			TermsSetFilter.Builder builder = new TermsSetFilter.Builder(
+				"commerceAccountGroupIds",
 				TransformUtil.transformToList(
 					commerceAccountGroupIds,
 					commerceAccountGroupId -> String.valueOf(
 						commerceAccountGroupId)));
+
+			builder.minimumShouldMatchField(
+				"commerceAccountGroupIds_required_matches");
 
 			BooleanFilter fieldBooleanFilter = new BooleanFilter();
 
 			fieldBooleanFilter.add(
 				new TermFilter("commerceAccountGroupIds_required_matches", "0"),
 				BooleanClauseOccur.SHOULD);
-			fieldBooleanFilter.add(
-				termsSetFilterBuilder.build(), BooleanClauseOccur.SHOULD);
+			fieldBooleanFilter.add(builder.build(), BooleanClauseOccur.SHOULD);
 
 			contextBooleanFilter.add(
 				fieldBooleanFilter, BooleanClauseOccur.MUST);
@@ -235,21 +228,6 @@ public class CommerceDiscountIndexer extends BaseIndexer<CommerceDiscount> {
 					contextBooleanFilter, cpDefinition);
 			}
 		}
-
-		long commerceOrderId = GetterUtil.getLong(
-			searchContext.getAttribute("commerceOrderId"));
-
-		if (commerceOrderId > 0) {
-			CommerceOrder commerceOrder =
-				_commerceOrderLocalService.getCommerceOrder(commerceOrderId);
-
-			for (CommerceDiscountOrderTarget commerceDiscountOrderTarget :
-					_commerceDiscountOrderTargetServiceTrackerList) {
-
-				commerceDiscountOrderTarget.postProcessContextBooleanFilter(
-					contextBooleanFilter, commerceOrder);
-			}
-		}
 	}
 
 	@Override
@@ -276,9 +254,6 @@ public class CommerceDiscountIndexer extends BaseIndexer<CommerceDiscount> {
 
 	@Activate
 	protected void activate(BundleContext bundleContext) {
-		_commerceDiscountOrderTargetServiceTrackerList = _activationScope.add(
-			ServiceTrackerListFactory.open(
-				bundleContext, CommerceDiscountOrderTarget.class));
 		_commerceDiscountProductTargetServiceTrackerList = _activationScope.add(
 			ServiceTrackerListFactory.open(
 				bundleContext, CommerceDiscountProductTarget.class));
@@ -396,14 +371,6 @@ public class CommerceDiscountIndexer extends BaseIndexer<CommerceDiscount> {
 				document, commerceDiscount);
 		}
 
-		if (commerceDiscountTarget instanceof CommerceDiscountOrderTarget) {
-			CommerceDiscountOrderTarget commerceDiscountOrderTarget =
-				(CommerceDiscountOrderTarget)commerceDiscountTarget;
-
-			commerceDiscountOrderTarget.contributeDocument(
-				document, commerceDiscount);
-		}
-
 		return document;
 	}
 
@@ -463,9 +430,6 @@ public class CommerceDiscountIndexer extends BaseIndexer<CommerceDiscount> {
 	@Reference
 	private CommerceDiscountLocalService _commerceDiscountLocalService;
 
-	private ServiceTrackerList<CommerceDiscountOrderTarget>
-		_commerceDiscountOrderTargetServiceTrackerList;
-
 	@Reference
 	private CommerceDiscountOrderTypeRelLocalService
 		_commerceDiscountOrderTypeRelLocalService;
@@ -477,13 +441,7 @@ public class CommerceDiscountIndexer extends BaseIndexer<CommerceDiscount> {
 	private CommerceDiscountTargetRegistry _commerceDiscountTargetRegistry;
 
 	@Reference
-	private CommerceOrderLocalService _commerceOrderLocalService;
-
-	@Reference
 	private CPDefinitionLocalService _cpDefinitionLocalService;
-
-	@Reference
-	private FilterBuilders _filterBuilders;
 
 	@Reference
 	private IndexWriterHelper _indexWriterHelper;

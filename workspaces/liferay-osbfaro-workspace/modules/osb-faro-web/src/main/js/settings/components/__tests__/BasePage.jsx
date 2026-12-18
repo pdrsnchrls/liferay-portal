@@ -1,16 +1,9 @@
 import BasePage from '../base-page/BasePage';
 import mockStore from 'test/mock-store';
 import React from 'react';
-import {cleanup, render} from '@testing-library/react';
+import {render} from '@testing-library/react';
 import {Provider} from 'react-redux';
-import {MemoryRouter} from 'react-router';
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({
-		groupId: '23'
-	})
-}));
+import {WorkspacePage} from 'test/mock-page-context';
 
 const mockBreadcrumbItems = [
 	{
@@ -28,14 +21,12 @@ const mockPageActions = [
 ];
 
 describe('BasePage', () => {
-	afterEach(cleanup);
-
 	it('should render', () => {
 		const {container} = render(
 			<Provider store={mockStore()}>
-				<MemoryRouter>
+				<WorkspacePage>
 					<BasePage />
-				</MemoryRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
@@ -45,9 +36,9 @@ describe('BasePage', () => {
 	it('should render with a description', () => {
 		const {getByText} = render(
 			<Provider store={mockStore()}>
-				<MemoryRouter>
+				<WorkspacePage>
 					<BasePage pageDescription='testPageDescription' />
-				</MemoryRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
@@ -57,9 +48,9 @@ describe('BasePage', () => {
 	it('should render with a breadcrumb', () => {
 		const {getByText} = render(
 			<Provider store={mockStore()}>
-				<MemoryRouter>
+				<WorkspacePage>
 					<BasePage breadcrumbItems={mockBreadcrumbItems} />
-				</MemoryRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 
@@ -69,9 +60,9 @@ describe('BasePage', () => {
 	it('should render with a page action', () => {
 		const {getByText} = render(
 			<Provider store={mockStore()}>
-				<MemoryRouter>
-					<BasePage groupId='23' pageActions={mockPageActions} />
-				</MemoryRouter>
+				<WorkspacePage>
+					<BasePage pageActions={mockPageActions} />
+				</WorkspacePage>
 			</Provider>
 		);
 
@@ -81,9 +72,9 @@ describe('BasePage', () => {
 	it('should render with a title', () => {
 		const {getByText} = render(
 			<Provider store={mockStore()}>
-				<MemoryRouter>
-					<BasePage groupId='23' pageTitle='testPageTitle' />
-				</MemoryRouter>
+				<WorkspacePage>
+					<BasePage pageTitle='testPageTitle' />
+				</WorkspacePage>
 			</Provider>
 		);
 
@@ -93,13 +84,12 @@ describe('BasePage', () => {
 	it('should render with an inline title with subtitle', () => {
 		const {getByText} = render(
 			<Provider store={mockStore()}>
-				<MemoryRouter>
+				<WorkspacePage>
 					<BasePage
-						groupId='23'
 						pageTitle='testPageTitle'
 						subTitle='mysubtitle'
 					/>
-				</MemoryRouter>
+				</WorkspacePage>
 			</Provider>
 		);
 

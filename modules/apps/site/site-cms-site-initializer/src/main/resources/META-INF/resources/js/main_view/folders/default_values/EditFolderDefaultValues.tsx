@@ -4,32 +4,54 @@
  */
 
 import ClayButton, {ClayButtonWithIcon} from '@clayui/button';
+import {ClayDropDownWithItems} from '@clayui/drop-down';
 import ClayForm from '@clayui/form';
 import ClayToolbar from '@clayui/toolbar';
 import {openToast} from 'frontend-js-components-web';
 import {escapeHTML, navigate, sub} from 'frontend-js-web';
-import React, {FormEvent, useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 
 import '../../../../css/folders/default_values/EditFolderDefaultValues.scss';
 import VerticalNavLayout from '../../../common/components/VerticalNavLayout';
-import {
-	Errors,
-	required,
-	validate,
-} from '../../../common/components/forms/validations';
+import {Errors} from '../../../common/components/forms/validations';
+import AssetBulkActionTaskService from '../../../common/services/AssetBulkActionTaskService';
 import CMSDefaultValueService from '../../../common/services/CMSDefaultValueService';
 import FolderService from '../../../common/services/FolderService';
+import {OBJECT_ENTRY_FOLDER_CLASS_NAME} from '../../../common/utils/constants';
 import {getFormattedLabel} from '../../../common/utils/getFormattedText';
-import {EditFolderGeneralForm, useFolderData} from '../EditFolder';
+import {
+	BULK_ACTION_APPLY_DEFAULT_VALUES,
+	URL_BULK_ACTION_TASK,
+} from '../../bulk_actions_monitor/util/constants';
+import {
+	EditFolderGeneralForm,
+	getFolderName,
+	getFolderNameValues,
+	getFolderTitle,
+	useFolderData,
+	validateFolderName,
+} from '../EditFolder';
+import ApplyDefaultValuesModal from './components/ApplyDefaultValuesModal';
 import DefaultValuesForm from './components/DefaultValuesForm';
+import FolderSummary from './components/FolderSummary';
 import UnsavedChanges from './components/UnsavedChanges';
 import {
+	DefaultValue,
 	DefaultValuesProps,
 	EditFolderNavigation,
 	EditFolderValues,
 } from './types/EditFolder';
+import {getDefaultValueFieldLabel} from './utils/defaultValueFields';
 import getLocales from './utils/getLocales';
 import getUnsavedChanges, {normalizeValue} from './utils/getUnsavedChanges';
+
+function getDefaultValues(defaultValues: DefaultValue[]) {
+	return defaultValues.flatMap((defaultValue) => {
+		const value = normalizeValue(defaultValue.value);
+
+		return value === undefined ? [] : [{...defaultValue, value}];
+	});
+}
 
 interface EditFolderDefaultValuesProps {
 	backURL: string;
@@ -52,6 +74,7 @@ const EditFolderDefaultValues: React.FC<EditFolderDefaultValuesProps> = ({
 		);
 	const [errors, setErrors] = useState<Errors>({});
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+	const [showApplyModal, setShowApplyModal] = useState<boolean>(false);
 
 	const {folderData, isLoading} = useFolderData(folderId);
 
@@ -59,7 +82,7 @@ const EditFolderDefaultValues: React.FC<EditFolderDefaultValuesProps> = ({
 		() => ({
 			defaultValues: defaultValues?.items ?? [],
 			description: folderData.description ?? '',
-			name: folderData.title ?? '',
+			name: getFolderName(folderData),
 		}),
 		[defaultValues, folderData]
 	);
@@ -73,6 +96,11 @@ const EditFolderDefaultValues: React.FC<EditFolderDefaultValuesProps> = ({
 
 	const [languageId, setLanguageId] = useState<string>();
 
+	const currentDefaultValues = useMemo(
+		() => getDefaultValues(values.defaultValues),
+		[values.defaultValues]
+	);
+
 	const unsavedChanges = useMemo(
 		() => getUnsavedChanges(initialValues, values),
 		[initialValues, values]
@@ -82,10 +110,12 @@ const EditFolderDefaultValues: React.FC<EditFolderDefaultValuesProps> = ({
 		setValues(initialValues);
 	}, [initialValues]);
 
-	const handleSubmit = async (event?: FormEvent) => {
-		event?.preventDefault();
+	const handleSubmit = async (overrideAll?: boolean) => {
+		const folderNameError = validateFolderName(values.name);
 
-		const validationErrors = validate({name: [required]}, values);
+		const validationErrors: Errors = folderNameError
+			? {name: folderNameError}
+			: {};
 
 		setErrors(validationErrors);
 
@@ -97,11 +127,15 @@ const EditFolderDefaultValues: React.FC<EditFolderDefaultValuesProps> = ({
 
 		setIsSubmitting(true);
 
+		const folderNameValues = getFolderNameValues(
+			values.name,
+			folderData.space
+		);
+
 		let {error} = await FolderService.updateFolder({
 			description: values.description,
 			id: parseInt(folderId, 10),
-			label: values.name,
-			title: values.name,
+			...folderNameValues,
 		});
 
 		if (
@@ -114,17 +148,35 @@ const EditFolderDefaultValues: React.FC<EditFolderDefaultValuesProps> = ({
 			({error} = await CMSDefaultValueService.addOrUpdateObjectEntry({
 				classExternalReferenceCode:
 					defaultValues.folderExternalReferenceCode,
-				className: 'com.liferay.object.model.ObjectEntryFolder',
-				defaultValues: values.defaultValues.flatMap((defaultValue) => {
-					const value = normalizeValue(defaultValue.value);
-
-					return value === undefined
-						? []
-						: [{...defaultValue, value}];
-				}),
+				className: OBJECT_ENTRY_FOLDER_CLASS_NAME,
+				defaultValues: currentDefaultValues,
 				externalReferenceCode: defaultValues.externalReferenceCode,
 				groupId: defaultValues.groupId,
 			}));
+		}
+
+		const applyToItems = overrideAll !== undefined;
+
+		if (!error && defaultValues && applyToItems) {
+			({error} = await AssetBulkActionTaskService.createTask(
+				{
+					bulkActionItems: [
+						{
+							classExternalReferenceCode:
+								defaultValues.folderExternalReferenceCode,
+							className: OBJECT_ENTRY_FOLDER_CLASS_NAME,
+							classPK: parseInt(folderId, 10),
+							name: folderNameValues.title,
+						},
+					],
+					overrideAll,
+					previousDefaultValues: JSON.stringify(
+						getDefaultValues(initialValues.defaultValues)
+					),
+					type: BULK_ACTION_APPLY_DEFAULT_VALUES,
+				},
+				URL_BULK_ACTION_TASK
+			));
 		}
 
 		setIsSubmitting(false);
@@ -135,10 +187,22 @@ const EditFolderDefaultValues: React.FC<EditFolderDefaultValuesProps> = ({
 			openToast({
 				message: sub(
 					Liferay.Language.get('x-was-updated-successfully'),
-					getFormattedLabel(values.name)
+					getFormattedLabel(folderNameValues.title)
 				),
 				type: 'success',
 			});
+
+			if (applyToItems) {
+				openToast({
+					message: sub(
+						Liferay.Language.get(
+							'the-default-values-are-being-applied-to-the-items-inside-x'
+						),
+						getFormattedLabel(folderNameValues.title)
+					),
+					type: 'info',
+				});
+			}
 		}
 		else {
 			openToast({
@@ -149,7 +213,14 @@ const EditFolderDefaultValues: React.FC<EditFolderDefaultValuesProps> = ({
 	};
 
 	const generalForm = (
-		<ClayForm id="formEditFolder" onSubmit={handleSubmit}>
+		<ClayForm
+			id="formEditFolder"
+			onSubmit={(event) => {
+				event.preventDefault();
+
+				handleSubmit();
+			}}
+		>
 			<EditFolderGeneralForm
 				description={values.description}
 				name={values.name}
@@ -190,7 +261,7 @@ const EditFolderDefaultValues: React.FC<EditFolderDefaultValuesProps> = ({
 							) : (
 								sub(
 									Liferay.Language.get('edit-x'),
-									initialValues.name
+									folderData.title
 								)
 							)}
 						</h2>
@@ -208,30 +279,79 @@ const EditFolderDefaultValues: React.FC<EditFolderDefaultValuesProps> = ({
 					</ClayToolbar.Item>
 
 					<ClayToolbar.Item>
-						<ClayButton
-							disabled={isSubmitting}
-							displayType="primary"
-							onClick={() => handleSubmit()}
-							size="sm"
-						>
-							{isSubmitting && (
-								<span className="inline-item inline-item-before">
-									<span
-										aria-hidden="true"
-										className="loading-animation"
-									></span>
-								</span>
-							)}
+						<ClayButton.Group>
+							<ClayButton
+								disabled={isSubmitting}
+								displayType="primary"
+								onClick={() => handleSubmit()}
+								size="sm"
+							>
+								{isSubmitting && (
+									<span className="inline-item inline-item-before">
+										<span
+											aria-hidden="true"
+											className="loading-animation"
+										></span>
+									</span>
+								)}
 
-							{Liferay.Language.get('save')}
-						</ClayButton>
+								{Liferay.Language.get('save')}
+							</ClayButton>
+
+							{defaultValues && (
+								<ClayDropDownWithItems
+									className="btn-group"
+									items={[
+										{
+											disabled:
+												!currentDefaultValues.length ||
+												!defaultValues.entriesCount,
+											label: Liferay.Language.get(
+												'save-and-apply-to-items'
+											),
+											onClick: () =>
+												setShowApplyModal(true),
+											symbolLeft: 'propagation',
+										},
+									]}
+									trigger={
+										<ClayButtonWithIcon
+											aria-label={Liferay.Language.get(
+												'more-options'
+											)}
+											disabled={isSubmitting}
+											size="sm"
+											symbol="caret-bottom"
+											title={Liferay.Language.get(
+												'more-options'
+											)}
+										/>
+									}
+								/>
+							)}
+						</ClayButton.Group>
 					</ClayToolbar.Item>
 				</ClayToolbar.Nav>
 			</ClayToolbar>
 
 			<VerticalNavLayout
 				active={activeNavigation}
-				aside={<UnsavedChanges unsavedChanges={unsavedChanges} />}
+				aside={
+					<>
+						{defaultValues && (
+							<div className="mb-4">
+								<FolderSummary
+									entriesCount={defaultValues.entriesCount}
+									subfoldersCount={
+										defaultValues.subfoldersCount
+									}
+								/>
+							</div>
+						)}
+
+						<UnsavedChanges unsavedChanges={unsavedChanges} />
+					</>
+				}
 				items={[
 					{
 						component: (
@@ -273,6 +393,26 @@ const EditFolderDefaultValues: React.FC<EditFolderDefaultValuesProps> = ({
 				}
 				rowClassName="edit-folder-vertical-nav"
 			/>
+
+			{defaultValues && showApplyModal && (
+				<ApplyDefaultValuesModal
+					changedFieldLabels={unsavedChanges
+						.filter(
+							(unsavedChange) =>
+								unsavedChange.navigation === 'default-values'
+						)
+						.map((unsavedChange) =>
+							getDefaultValueFieldLabel(unsavedChange.field)
+						)}
+					entriesCount={defaultValues.entriesCount}
+					fieldLabels={currentDefaultValues.map((defaultValue) =>
+						getDefaultValueFieldLabel(defaultValue.name)
+					)}
+					folderName={getFolderTitle(values.name, folderData.space)}
+					onApply={handleSubmit}
+					onCloseModal={() => setShowApplyModal(false)}
+				/>
+			)}
 		</div>
 	);
 };

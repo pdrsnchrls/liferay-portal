@@ -28,7 +28,6 @@ Export-Package:\
 	com.liferay.portal.vulcan.jackson.databind,\
 	com.liferay.portal.vulcan.jackson.databind.deser,\
 	com.liferay.portal.vulcan.jackson.databind.ser,\
-	com.liferay.portal.vulcan.jaxrs.context,\
 	com.liferay.portal.vulcan.jaxrs.exception.mapper,\
 	com.liferay.portal.vulcan.jaxrs.extension,\
 	com.liferay.portal.vulcan.jaxrs.serializer,\
@@ -43,11 +42,9 @@ Export-Package:\
 	com.liferay.portal.vulcan.resource,\
 	com.liferay.portal.vulcan.resource.locator,\
 	com.liferay.portal.vulcan.scope,\
-	com.liferay.portal.vulcan.status,\
 	com.liferay.portal.vulcan.util,\
 	com.liferay.portal.vulcan.yaml,\
 	com.liferay.portal.vulcan.yaml.config,\
 	com.liferay.portal.vulcan.yaml.exception,\
-	com.liferay.portal.vulcan.yaml.graphql,\
 	com.liferay.portal.vulcan.yaml.openapi
 -fixupmessages: "^Classes found in the wrong directory: \\\\{META-INF/versions/9/";is:=warning

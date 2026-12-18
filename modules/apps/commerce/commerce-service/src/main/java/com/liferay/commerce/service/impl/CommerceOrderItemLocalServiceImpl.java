@@ -20,6 +20,7 @@ import com.liferay.commerce.exception.DuplicateCommerceOrderItemException;
 import com.liferay.commerce.exception.GuestCartItemMaxAllowedException;
 import com.liferay.commerce.exception.NoSuchOrderItemException;
 import com.liferay.commerce.exception.ProductBundleException;
+import com.liferay.commerce.internal.util.CommerceAddressUtil;
 import com.liferay.commerce.internal.util.CommercePriceConverterUtil;
 import com.liferay.commerce.inventory.constants.CommerceInventoryConstants;
 import com.liferay.commerce.inventory.exception.CommerceInventoryWarehouseItemUnitOfMeasureKeyException;
@@ -393,20 +394,6 @@ public class CommerceOrderItemLocalServiceImpl
 	}
 
 	@Override
-	public void deleteCommerceOrderItemsByCPInstanceId(
-			long userId, long cpInstanceId)
-		throws PortalException {
-
-		List<CommerceOrderItem> commerceOrderItems =
-			commerceOrderItemPersistence.findByCPInstanceId(cpInstanceId);
-
-		for (CommerceOrderItem commerceOrderItem : commerceOrderItems) {
-			commerceOrderItemLocalService.deleteCommerceOrderItem(
-				userId, commerceOrderItem);
-		}
-	}
-
-	@Override
 	public void deleteMissingCommerceOrderItems(
 			long userId, long commerceOrderId, Long[] commerceOrderItemIds,
 			String[] externalReferenceCodes)
@@ -619,24 +606,6 @@ public class CommerceOrderItemLocalServiceImpl
 	}
 
 	@Override
-	public List<CommerceOrderItem> getParentCommerceOrderItems(
-		long commerceOrderId, long parentCommerceOrderItemId, int start,
-		int end, OrderByComparator<CommerceOrderItem> orderByComparator) {
-
-		return commerceOrderItemPersistence.findByC_PCOI(
-			commerceOrderId, parentCommerceOrderItemId, start, end,
-			orderByComparator);
-	}
-
-	@Override
-	public int getParentCommerceOrderItemsCount(
-		long commerceOrderId, long parentCommerceOrderItemId) {
-
-		return commerceOrderItemPersistence.countByC_PCOI(
-			commerceOrderId, parentCommerceOrderItemId);
-	}
-
-	@Override
 	public List<CommerceOrderItem> getSubscriptionCommerceOrderItems(
 		long commerceOrderId) {
 
@@ -659,14 +628,6 @@ public class CommerceOrderItemLocalServiceImpl
 				commerceOrderId,
 				DSLQueryFactoryUtil.countDistinct(
 					CommerceOrderItemTable.INSTANCE.commerceOrderItemId)));
-	}
-
-	@Override
-	public List<CommerceOrderItem> getSupplierCommerceOrderItems(
-		long customerCommerceOrderItemId, int start, int end) {
-
-		return commerceOrderItemPersistence.findByCustomerCommerceOrderItemId(
-			customerCommerceOrderItemId, start, end);
 	}
 
 	@Indexable(type = IndexableType.REINDEX)
@@ -981,6 +942,8 @@ public class CommerceOrderItemLocalServiceImpl
 		CommerceOrderItem commerceOrderItem =
 			commerceOrderItemPersistence.findByPrimaryKey(commerceOrderItemId);
 
+		_validateShippingAddress(commerceOrderItem, shippingAddressId);
+
 		commerceOrderItem.setShippingAddressId(shippingAddressId);
 		commerceOrderItem.setDeliveryGroupName(deliveryGroupName);
 		commerceOrderItem.setPrintedNote(printedNote);
@@ -1004,31 +967,14 @@ public class CommerceOrderItemLocalServiceImpl
 		CommerceOrderItem commerceOrderItem =
 			commerceOrderItemPersistence.findByPrimaryKey(commerceOrderItemId);
 
+		_validateShippingAddress(commerceOrderItem, shippingAddressId);
+
 		commerceOrderItem.setShippingAddressId(shippingAddressId);
 		commerceOrderItem.setDeliveryGroupName(deliveryGroupName);
 		commerceOrderItem.setPrintedNote(printedNote);
 		commerceOrderItem.setRequestedDeliveryDate(requestedDeliveryDate);
 
 		return commerceOrderItemPersistence.update(commerceOrderItem);
-	}
-
-	/**
-	 * @deprecated As of Athanasius (7.3.x)
-	 */
-	@Deprecated
-	@Override
-	public CommerceOrderItem updateCommerceOrderItemInfo(
-			long commerceOrderItemId, String deliveryGroupName,
-			long shippingAddressId, String printedNote,
-			int requestedDeliveryDateMonth, int requestedDeliveryDateDay,
-			int requestedDeliveryDateYear, int requestedDeliveryDateHour,
-			int requestedDeliveryDateMinute, ServiceContext serviceContext)
-		throws PortalException {
-
-		return commerceOrderItemLocalService.updateCommerceOrderItemInfo(
-			commerceOrderItemId, shippingAddressId, deliveryGroupName,
-			printedNote, requestedDeliveryDateMonth, requestedDeliveryDateDay,
-			requestedDeliveryDateYear);
 	}
 
 	@Indexable(type = IndexableType.REINDEX)
@@ -3100,6 +3046,21 @@ public class CommerceOrderItemLocalServiceImpl
 					" because it is a child commerce order item ",
 					commerceOrderItem.getParentCommerceOrderItemId()));
 		}
+	}
+
+	private void _validateShippingAddress(
+			CommerceOrderItem commerceOrderItem, long shippingAddressId)
+		throws PortalException {
+
+		if (shippingAddressId == commerceOrderItem.getShippingAddressId()) {
+			return;
+		}
+
+		CommerceOrder commerceOrder = commerceOrderItem.getCommerceOrder();
+
+		CommerceAddressUtil.validateCommerceAddress(
+			commerceOrder.getCommerceAccountId(), shippingAddressId,
+			commerceOrder.getCommerceOrderId());
 	}
 
 	private static final String[] _SELECTED_FIELD_NAMES = {

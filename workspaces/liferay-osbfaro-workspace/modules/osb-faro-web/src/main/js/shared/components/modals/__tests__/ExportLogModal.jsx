@@ -1,9 +1,8 @@
 import ExportLogModal from '../ExportLogModal';
 import mockStore from 'test/mock-store';
 import React from 'react';
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {InMemoryCache} from '@apollo/client';
-import {MemoryRouter, Route, Routes} from 'react-router-dom';
 import {MockedProvider} from '@apollo/client/testing';
 import {mockPreferenceReq} from 'test/graphql-data';
 import {noop} from 'lodash';
@@ -62,25 +61,16 @@ const TestModal = props => {
 
 const Wrapper = ({children, mocks = [mockPreferenceReq()]}) => (
 	<Provider store={mockStore()}>
-		<MemoryRouter initialEntries={['/workspace/123/456/2000']}>
-			<Routes>
-				<Route
-					element={
-						<MockedProvider
-							cache={
-								new InMemoryCache({
-									addTypename: false
-								})
-							}
-							mocks={mocks}
-						>
-							{children}
-						</MockedProvider>
-					}
-					path='/workspace/:groupId/:channelId/:assetId'
-				/>
-			</Routes>
-		</MemoryRouter>
+		<MockedProvider
+			cache={
+				new InMemoryCache({
+					addTypename: false
+				})
+			}
+			mocks={mocks}
+		>
+			{children}
+		</MockedProvider>
 	</Provider>
 );
 
@@ -137,9 +127,7 @@ describe('ExportLogModal', () => {
 		expect(document.querySelector('.loading-root')).toBeTruthy();
 
 		// Resolve the submission
-		await act(async () => {
-			resolveSubmit('csv-data');
-		});
+		resolveSubmit('csv-data');
 
 		// Verify loading indicator is removed
 		await waitFor(() =>
@@ -181,9 +169,7 @@ describe('ExportLogModal', () => {
 		expect(document.querySelector('.loading-root')).toBeTruthy();
 
 		// Reject the submission
-		await act(async () => {
-			rejectSubmit(new Error('fail'));
-		});
+		rejectSubmit(new Error('fail'));
 
 		await waitFor(() =>
 			expect(document.querySelector('.loading-root')).toBeNull()

@@ -3,7 +3,12 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-import {APIResponse, expect as baseExpect, mergeTests} from '@playwright/test';
+import {
+	APIResponse,
+	Frame,
+	expect as baseExpect,
+	mergeTests,
+} from '@playwright/test';
 
 import {apiHelpersTest} from '../../../fixtures/apiHelpersTest';
 import {featureFlagsTest} from '../../../fixtures/featureFlagsTest';
@@ -46,6 +51,11 @@ const translateNameAndMetadataFields = async (
 		page.getByText('Description Rich Text Editor').getByRole('textbox')
 	);
 };
+
+const getFieldsGroupContentField = (value: string) => ({
+	name: 'FieldsGroup',
+	nestedContentFields: [{contentFieldValue: {data: value}, name: 'Text'}],
+});
 
 const setWebContentScope = async (iframe, scope) => {
 	await clickAndExpectToBeVisible({
@@ -93,6 +103,13 @@ const assetPublisherDeprecationTest = mergeTests(
 	})
 );
 
+const autosaveDisabledTest = mergeTests(
+	baseTest,
+	featureFlagsTest({
+		'LPD-11228': {enabled: false},
+	})
+);
+
 const ckeditor4Test = mergeTests(
 	baseTest,
 	featureFlagsTest({
@@ -119,6 +136,151 @@ const translationAndAutosaveTest = mergeTests(
 );
 
 const privateContentIconTest = mergeTests(baseTest);
+
+autosaveDisabledTest(
+	'Can reorder repeatable fields groups and cancel the reorder',
+	{
+		tag: '@LPD-119827',
+	},
+	async ({apiHelpers, journalEditArticlePage, journalPage, page, site}) => {
+		const structure = await apiHelpers.dataEngine.createStructure(site.id, {
+			availableLanguageIds: ['en_US'],
+			dataDefinitionFields: [
+				{
+					customProperties: {
+						fieldReference: 'FieldsGroup',
+						rows: [{columns: [{fields: ['Text'], size: 12}]}],
+					},
+					defaultValue: {},
+					fieldType: 'fieldset',
+					indexType: 'none',
+					label: {en_US: 'Group'},
+					localizable: false,
+					name: 'FieldsGroup',
+					nestedDataDefinitionFields: [
+						{
+							customProperties: {
+								dataType: 'string',
+								fieldReference: 'Text',
+							},
+							defaultValue: {},
+							fieldType: 'text',
+							indexType: 'keyword',
+							label: {en_US: 'Text'},
+							localizable: true,
+							name: 'Text',
+							repeatable: false,
+							showLabel: true,
+						},
+					],
+					repeatable: true,
+					showLabel: true,
+				},
+			],
+			defaultDataLayout: {
+				dataLayoutPages: [
+					{
+						dataLayoutRows: [
+							{
+								dataLayoutColumns: [
+									{
+										columnSize: 12,
+										fieldNames: ['FieldsGroup'],
+									},
+								],
+							},
+						],
+						description: {en_US: ''},
+						title: {en_US: ''},
+					},
+				],
+				name: {en_US: getRandomString()},
+				paginationMode: 'single-page',
+			},
+			defaultLanguageId: 'en_US',
+			id: '',
+			name: {en_US: getRandomString()},
+		});
+
+		const title = getRandomString();
+
+		await apiHelpers.headlessDelivery.postStructuredContent({
+			contentFields: [
+				getFieldsGroupContentField('Entry 1'),
+				getFieldsGroupContentField('Entry 2'),
+			],
+			contentStructureId: Number(structure.id),
+			datePublished: null,
+			siteId: site.id,
+			title,
+		});
+
+		const textFields = page.getByRole('textbox', {
+			exact: true,
+			name: 'Text',
+		});
+
+		const moveSecondFieldsGroupToTheTop = async () => {
+			const fieldsGroup = page
+				.locator('.lfr-forms__form-view-field-repeatable-dnd')
+				.nth(1);
+
+			await fieldsGroup.hover();
+
+			const dragHandle = fieldsGroup.locator(
+				'.lfr-forms__form-view-field-topbar .inline-item-before'
+			);
+
+			await dragHandle.hover();
+
+			await page.mouse.down();
+
+			const dragHandleBox = await dragHandle.boundingBox();
+
+			await page.mouse.move(dragHandleBox.x, dragHandleBox.y - 20, {
+				steps: 5,
+			});
+
+			const dropTarget = page
+				.locator('.lfr-forms__form-view-ddm-target')
+				.first();
+
+			await dropTarget.hover();
+			await dropTarget.hover({position: {x: 100, y: 8}});
+
+			await page.mouse.up();
+
+			await expect(textFields.first()).toHaveValue('Entry 2');
+			await expect(textFields.nth(1)).toHaveValue('Entry 1');
+		};
+
+		await autosaveDisabledTest.step('Cancel a reorder', async () => {
+			await journalPage.goto(site.friendlyUrlPath);
+
+			await journalEditArticlePage.editArticle(title);
+
+			await moveSecondFieldsGroupToTheTop();
+
+			await page.getByRole('link', {name: 'Cancel'}).click();
+
+			await journalEditArticlePage.editArticle(title);
+
+			await expect(textFields.first()).toHaveValue('Entry 1');
+			await expect(textFields.nth(1)).toHaveValue('Entry 2');
+		});
+
+		await autosaveDisabledTest.step('Publish a reorder', async () => {
+			await moveSecondFieldsGroupToTheTop();
+
+			await journalEditArticlePage.publishArticle(true);
+
+			await journalEditArticlePage.editArticle(title);
+
+			await expect(textFields.first()).toHaveValue('Entry 2');
+			await expect(textFields.nth(1)).toHaveValue('Entry 1');
+		});
+	}
+);
 
 baseTest(
 	'Check permissions when only Owner was given permissions',
@@ -3504,5 +3666,153 @@ baseTest(
 		await expect(
 			page.getByTestId('row').filter({hasText: updatedArticleTitle})
 		).toContainText('Draft');
+	}
+);
+
+baseTest(
+	'Display Page warning shows a missing display page reference as text',
+	{
+		tag: '@LPD-119970',
+	},
+	async ({apiHelpers, journalEditArticlePage, journalPage, page, site}) => {
+		const articleTitle = getRandomString();
+		const layoutUuid = `<b>${getRandomString()}</b>`;
+
+		await apiHelpers.jsonWebServicesJournal.addWebContentDetailed({
+			ddmStructureId: await getBasicWebContentStructureId(apiHelpers),
+			groupId: site.id,
+			layoutUuid,
+			titleMap: {en_US: articleTitle},
+		});
+
+		await journalPage.goto(site.friendlyUrlPath);
+
+		await journalEditArticlePage.editArticle(articleTitle);
+
+		await journalEditArticlePage.openFieldSet(
+			'Display Page',
+			'displayPage'
+		);
+
+		await expect(
+			page
+				.getByRole('alert')
+				.filter({hasText: 'does not exist on the current site'})
+		).toContainText(`the page with UUID ${layoutUuid} must be imported`);
+	}
+);
+
+baseTest(
+	'Ensure selecting a web content notifies the opener with the given event name',
+	{
+		tag: '@LPD-119252',
+	},
+	async ({apiHelpers, journalEditArticlePage, page, site}) => {
+		const eventName = `it's ${getRandomString()}`;
+		const fieldName = 'WebContentSelector';
+		const structureName = getRandomString();
+		const webContentTitle = getRandomString();
+
+		await baseTest.step(
+			'Create a structure with a web content field and a web content',
+			async () => {
+				await apiHelpers.dataEngine.createStructure(
+					site.id,
+					getDataStructureDefinition({
+						defaultLanguageId: 'en_US',
+						fields: [
+							{fieldType: 'journal_article', name: fieldName},
+						],
+						name: structureName,
+					})
+				);
+
+				await apiHelpers.jsonWebServicesJournal.addWebContent({
+					ddmStructureId:
+						await getBasicWebContentStructureId(apiHelpers),
+					groupId: site.id,
+					titleMap: {en_US: webContentTitle},
+				});
+			}
+		);
+
+		const iframe = page.locator('iframe[title="Web Content"]');
+
+		let itemSelectorFrame: Frame;
+		let itemSelectorURL: URL;
+
+		await baseTest.step(
+			'Open the web content item selector with the event name',
+			async () => {
+				await journalEditArticlePage.goto({
+					siteUrl: site.friendlyUrlPath,
+					structureName,
+				});
+
+				await page
+					.getByTestId(fieldName)
+					.getByRole('button', {name: 'Select'})
+					.click();
+
+				await expect(iframe).toHaveAttribute('src', /\/select\//);
+
+				itemSelectorURL = new URL(
+					await iframe.getAttribute('src'),
+					page.url()
+				);
+
+				const pathSegments = itemSelectorURL.pathname.split('/');
+
+				pathSegments[pathSegments.length - 1] =
+					encodeURIComponent(eventName);
+
+				itemSelectorURL.pathname = pathSegments.join('/');
+
+				itemSelectorURL.searchParams.set(
+					'_com_liferay_item_selector_web_portlet_ItemSelectorPortlet_displayStyle',
+					'icon'
+				);
+
+				await page.evaluate((itemSelectedEventName) => {
+					Liferay.once(itemSelectedEventName, (event) => {
+						(window as any).selectedWebContent = event.data.value;
+					});
+				}, eventName);
+
+				itemSelectorFrame = await (
+					await iframe.elementHandle()
+				).contentFrame();
+
+				await itemSelectorFrame.goto(itemSelectorURL.toString());
+			}
+		);
+
+		await baseTest.step(
+			'Ensure the selected web content is sent with the event name',
+			async () => {
+				await page
+					.frameLocator('iframe[title="Web Content"]')
+					.getByText(webContentTitle)
+					.click();
+
+				await expect.soft
+					.poll(() =>
+						page.evaluate(() => (window as any).selectedWebContent)
+					)
+					.toContain(webContentTitle);
+			}
+		);
+
+		await baseTest.step(
+			'Show the web content as a list again',
+			async () => {
+				itemSelectorURL.searchParams.set(
+					'_com_liferay_item_selector_web_portlet_ItemSelectorPortlet_displayStyle',
+					'descriptive'
+				);
+
+				await page.request.get(itemSelectorURL.toString());
+			}
+		);
 	}
 );

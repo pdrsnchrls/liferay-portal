@@ -6,7 +6,6 @@
 package com.liferay.users.admin.web.internal.frontend.taglib.servlet.taglib;
 
 import com.liferay.frontend.taglib.servlet.taglib.ScreenNavigationEntry;
-import com.liferay.frontend.taglib.servlet.taglib.util.JSPRenderer;
 import com.liferay.item.selector.ItemSelector;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.language.LanguageUtil;
@@ -18,6 +17,7 @@ import com.liferay.portal.kernel.model.UserConstants;
 import com.liferay.portal.kernel.portlet.PortletURLFactoryUtil;
 import com.liferay.portal.kernel.portlet.url.builder.PortletURLBuilder;
 import com.liferay.portal.kernel.service.OrganizationService;
+import com.liferay.portal.kernel.servlet.RequestDispatcherUtil;
 import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.users.admin.constants.UserScreenNavigationEntryConstants;
@@ -40,10 +40,6 @@ import java.util.function.BiFunction;
  */
 public class OrganizationScreenNavigationEntry
 	implements ScreenNavigationEntry<Organization> {
-
-	public static Builder builder() {
-		return new Builder();
-	}
 
 	@Override
 	public String getCategoryKey() {
@@ -163,62 +159,28 @@ public class OrganizationScreenNavigationEntry
 			UsersAdminWebKeys.ORGANIZATION_SCREEN_NAVIGATION_DISPLAY_CONTEXT,
 			organizationScreenNavigationDisplayContext);
 
-		_jspRenderer.renderJSP(
+		RequestDispatcherUtil.include(
 			httpServletRequest, httpServletResponse,
 			"/edit_organization_navigation.jsp");
 	}
 
 	public static class Builder {
 
-		public OrganizationScreenNavigationEntry build() {
-			return new OrganizationScreenNavigationEntry(
-				_jspRenderer, _organizationService, _entryKey, _categoryKey,
-				_itemSelector, _jspPath, _mvcActionCommandName, _showControls,
-				_showTitle, _visibleBiFunction);
-		}
-
-		public Builder categoryKey(String categoryKey) {
-			_categoryKey = categoryKey;
-
-			return this;
-		}
-
-		public Builder entryKey(String entryKey) {
-			_entryKey = entryKey;
-
-			return this;
-		}
-
-		public Builder itemSelector(ItemSelector itemSelector) {
-			_itemSelector = itemSelector;
-
-			return this;
-		}
-
-		public Builder jspPath(String jspPath) {
-			_jspPath = jspPath;
-
-			return this;
-		}
-
-		public Builder jspRenderer(JSPRenderer jspRenderer) {
-			_jspRenderer = jspRenderer;
-
-			return this;
-		}
-
-		public Builder mvcActionCommandName(String mvcActionCommandName) {
-			_mvcActionCommandName = mvcActionCommandName;
-
-			return this;
-		}
-
-		public Builder organizationService(
+		public Builder(
+			String categoryKey, String entryKey, ItemSelector itemSelector,
+			String jspPath, String mvcActionCommandName,
 			OrganizationService organizationService) {
 
+			_categoryKey = categoryKey;
+			_entryKey = entryKey;
+			_itemSelector = itemSelector;
+			_jspPath = jspPath;
+			_mvcActionCommandName = mvcActionCommandName;
 			_organizationService = organizationService;
+		}
 
-			return this;
+		public OrganizationScreenNavigationEntry build() {
+			return new OrganizationScreenNavigationEntry(this);
 		}
 
 		public Builder showControls(boolean showControls) {
@@ -241,16 +203,12 @@ public class OrganizationScreenNavigationEntry
 			return this;
 		}
 
-		private Builder() {
-		}
-
-		private String _categoryKey;
-		private String _entryKey;
-		private ItemSelector _itemSelector;
-		private String _jspPath;
-		private JSPRenderer _jspRenderer;
-		private String _mvcActionCommandName;
-		private OrganizationService _organizationService;
+		private final String _categoryKey;
+		private final String _entryKey;
+		private final ItemSelector _itemSelector;
+		private final String _jspPath;
+		private final String _mvcActionCommandName;
+		private final OrganizationService _organizationService;
 		private boolean _showControls = true;
 		private boolean _showTitle = true;
 
@@ -265,23 +223,16 @@ public class OrganizationScreenNavigationEntry
 
 	}
 
-	private OrganizationScreenNavigationEntry(
-		JSPRenderer jspRenderer, OrganizationService organizationService,
-		String entryKey, String categoryKey, ItemSelector itemSelector,
-		String jspPath, String mvcActionCommandName, boolean showControls,
-		boolean showTitle,
-		BiFunction<User, Organization, Boolean> visibleBiFunction) {
-
-		_jspRenderer = jspRenderer;
-		_organizationService = organizationService;
-		_entryKey = entryKey;
-		_categoryKey = categoryKey;
-		_itemSelector = itemSelector;
-		_jspPath = jspPath;
-		_mvcActionCommandName = mvcActionCommandName;
-		_showControls = showControls;
-		_showTitle = showTitle;
-		_visibleBiFunction = visibleBiFunction;
+	private OrganizationScreenNavigationEntry(Builder builder) {
+		_categoryKey = builder._categoryKey;
+		_entryKey = builder._entryKey;
+		_itemSelector = builder._itemSelector;
+		_jspPath = builder._jspPath;
+		_mvcActionCommandName = builder._mvcActionCommandName;
+		_organizationService = builder._organizationService;
+		_showControls = builder._showControls;
+		_showTitle = builder._showTitle;
+		_visibleBiFunction = builder._visibleBiFunction;
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
@@ -291,7 +242,6 @@ public class OrganizationScreenNavigationEntry
 	private final String _entryKey;
 	private final ItemSelector _itemSelector;
 	private final String _jspPath;
-	private final JSPRenderer _jspRenderer;
 	private final String _mvcActionCommandName;
 	private final OrganizationService _organizationService;
 	private final boolean _showControls;

@@ -83,6 +83,7 @@ public class StructuredContentResourceTest
 			testGroup, "test-localized-ddm-structure.json");
 
 		_depotEntry = _depotEntryLocalService.addDepotEntry(
+			TestPropsValues.getUserId(),
 			Collections.singletonMap(
 				LocaleUtil.getDefault(), RandomTestUtil.randomString()),
 			null, DepotConstants.TYPE_ASSET_LIBRARY,
@@ -690,8 +691,8 @@ public class StructuredContentResourceTest
 		Map<String, String> localizedValues, String value, String w3cLanguageId,
 		Set<String> w3cLanguageIds) {
 
-		Assert.assertEquals(w3cLanguageIds, localizedValues.keySet());
 		Assert.assertEquals(value, localizedValues.get(w3cLanguageId));
+		Assert.assertEquals(w3cLanguageIds, localizedValues.keySet());
 	}
 
 	private void _assertLocalizedValues(

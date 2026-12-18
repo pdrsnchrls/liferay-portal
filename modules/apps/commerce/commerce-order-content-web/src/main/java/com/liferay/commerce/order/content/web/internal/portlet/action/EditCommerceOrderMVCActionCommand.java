@@ -17,6 +17,7 @@ import com.liferay.commerce.constants.CommerceWebKeys;
 import com.liferay.commerce.context.CommerceContext;
 import com.liferay.commerce.currency.model.CommerceCurrency;
 import com.liferay.commerce.exception.CommerceOrderAccountLimitException;
+import com.liferay.commerce.exception.CommerceOrderStatusException;
 import com.liferay.commerce.exception.CommerceOrderValidatorException;
 import com.liferay.commerce.exception.NoSuchOrderException;
 import com.liferay.commerce.helper.CommerceAccountHelper;
@@ -30,7 +31,7 @@ import com.liferay.commerce.order.engine.CommerceOrderEngine;
 import com.liferay.commerce.product.model.CommerceChannel;
 import com.liferay.commerce.product.service.CommerceChannelLocalService;
 import com.liferay.commerce.service.CommerceAddressService;
-import com.liferay.commerce.service.CommerceOrderNoteLocalService;
+import com.liferay.commerce.service.CommerceOrderNoteService;
 import com.liferay.commerce.service.CommerceOrderService;
 import com.liferay.commerce.service.CommerceOrderTypeService;
 import com.liferay.petra.string.StringPool;
@@ -478,6 +479,10 @@ public class EditCommerceOrderMVCActionCommand extends BaseMVCActionCommand {
 				orderStatus = CommerceOrderConstants.ORDER_STATUS_IN_PROGRESS;
 			}
 
+			if (orderStatus == CommerceOrderConstants.ORDER_STATUS_PENDING) {
+				throw new CommerceOrderStatusException();
+			}
+
 			_commerceOrderEngine.transitionCommerceOrder(
 				commerceOrder, orderStatus, _portal.getUserId(actionRequest),
 				true);
@@ -541,13 +546,13 @@ public class EditCommerceOrderMVCActionCommand extends BaseMVCActionCommand {
 	}
 
 	private void _requestQuote(ActionRequest actionRequest) throws Exception {
-		_updateCommerceOrderNote(actionRequest);
-
 		long commerceOrderId = ParamUtil.getLong(
 			actionRequest, "commerceOrderId");
 
 		CommerceOrder commerceOrder = _commerceOrderService.getCommerceOrder(
 			commerceOrderId);
+
+		_updateCommerceOrderNote(actionRequest);
 
 		if (commerceOrder.isGuestOrder()) {
 			String emailAddress = ParamUtil.getString(
@@ -710,7 +715,7 @@ public class EditCommerceOrderMVCActionCommand extends BaseMVCActionCommand {
 			ServiceContext serviceContext = ServiceContextFactory.getInstance(
 				CommerceOrderNote.class.getName(), actionRequest);
 
-			_commerceOrderNoteLocalService.addCommerceOrderNote(
+			_commerceOrderNoteService.addCommerceOrderNote(
 				commerceOrderId, content, restricted, serviceContext);
 		}
 	}
@@ -819,7 +824,7 @@ public class EditCommerceOrderMVCActionCommand extends BaseMVCActionCommand {
 	private CommerceOrderHttpHelper _commerceOrderHttpHelper;
 
 	@Reference
-	private CommerceOrderNoteLocalService _commerceOrderNoteLocalService;
+	private CommerceOrderNoteService _commerceOrderNoteService;
 
 	@Reference
 	private CommerceOrderService _commerceOrderService;

@@ -6,6 +6,7 @@
 package com.liferay.bookmarks.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.bookmarks.exception.NoSuchFolderException;
 import com.liferay.bookmarks.model.BookmarksEntry;
 import com.liferay.bookmarks.model.BookmarksFolder;
 import com.liferay.bookmarks.service.BookmarksEntryLocalServiceUtil;
@@ -29,6 +30,7 @@ import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.RoleTestUtil;
+import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.test.rule.Inject;
@@ -58,18 +60,20 @@ public class BookmarksEntryServiceTest {
 	public void setUp() throws Exception {
 		UserTestUtil.setUser(TestPropsValues.getUser());
 
-		_group = GroupTestUtil.addGroup();
+		_group1 = GroupTestUtil.addGroup();
 	}
 
 	@Test
 	public void testAddEntry() throws Exception {
-		BookmarksTestUtil.addEntry(_group.getGroupId(), true);
+		BookmarksTestUtil.addEntry(_group1.getGroupId(), true);
+
+		_testAddEntryWithFolderInDifferentGroup();
 	}
 
 	@Test
 	public void testDeleteEntry() throws Exception {
 		BookmarksEntry entry = BookmarksTestUtil.addEntry(
-			_group.getGroupId(), true);
+			_group1.getGroupId(), true);
 
 		BookmarksEntryServiceUtil.deleteEntry(entry.getEntryId());
 	}
@@ -77,7 +81,7 @@ public class BookmarksEntryServiceTest {
 	@Test
 	public void testGetEntry() throws Exception {
 		BookmarksEntry entry = BookmarksTestUtil.addEntry(
-			_group.getGroupId(), true);
+			_group1.getGroupId(), true);
 
 		BookmarksEntryServiceUtil.getEntry(entry.getEntryId());
 	}
@@ -86,21 +90,21 @@ public class BookmarksEntryServiceTest {
 	public void testGetFoldersEntriesCountWithEmptyFolderIds()
 		throws Exception {
 
-		BookmarksTestUtil.addEntry(_group.getGroupId(), true);
+		BookmarksTestUtil.addEntry(_group1.getGroupId(), true);
 
 		Assert.assertEquals(
 			0,
 			BookmarksEntryServiceUtil.getFoldersEntriesCount(
-				_group.getGroupId(), Collections.emptyList()));
+				_group1.getGroupId(), Collections.emptyList()));
 	}
 
 	@Test
 	@TestInfo("LPD-116210")
 	public void testMoveEntry() throws Exception {
 		BookmarksEntry entry = BookmarksTestUtil.addEntry(
-			_group.getGroupId(), true);
+			_group1.getGroupId(), true);
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		User user = _addUser(entry);
 
@@ -112,19 +116,21 @@ public class BookmarksEntryServiceTest {
 				() -> BookmarksEntryServiceUtil.moveEntry(
 					entry.getEntryId(), folder.getFolderId()));
 		}
+
+		_testMoveEntryWithFolderInDifferentGroup();
 	}
 
 	@Test
 	@TestInfo("LPD-116210")
 	public void testMoveEntryFromTrash() throws Exception {
 		BookmarksEntry entry = BookmarksTestUtil.addEntry(
-			_group.getGroupId(), true);
+			_group1.getGroupId(), true);
 
 		BookmarksEntryLocalServiceUtil.moveEntryToTrash(
 			TestPropsValues.getUserId(), entry.getEntryId());
 
 		BookmarksFolder folder = BookmarksTestUtil.addFolder(
-			_group.getGroupId(), RandomTestUtil.randomString());
+			_group1.getGroupId(), RandomTestUtil.randomString());
 
 		User user = _addUser(entry);
 
@@ -136,6 +142,33 @@ public class BookmarksEntryServiceTest {
 				() -> BookmarksEntryServiceUtil.moveEntryFromTrash(
 					entry.getEntryId(), folder.getFolderId()));
 		}
+	}
+
+	@Test
+	@TestInfo("LPD-117356")
+	public void testUpdateEntry() throws Exception {
+		BookmarksEntry entry = BookmarksTestUtil.addEntry(
+			_group1.getGroupId(), true);
+
+		BookmarksFolder folder = BookmarksTestUtil.addFolder(
+			_group1.getGroupId(), RandomTestUtil.randomString());
+
+		User user = _addUser(entry);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user, PermissionCheckerFactoryUtil.create(user))) {
+
+			_assertMustHavePermission(
+				ActionKeys.ADD_ENTRY,
+				() -> BookmarksEntryServiceUtil.updateEntry(
+					entry.getEntryId(), _group1.getGroupId(),
+					folder.getFolderId(), entry.getName(), entry.getUrl(),
+					entry.getDescription(),
+					ServiceContextTestUtil.getServiceContext(
+						_group1.getGroupId(), user.getUserId())));
+		}
+
+		_testUpdateEntryWithFolderInDifferentGroup();
 	}
 
 	private User _addUser(BookmarksEntry entry) throws Exception {
@@ -170,8 +203,60 @@ public class BookmarksEntryServiceTest {
 		}
 	}
 
+	private void _testAddEntryWithFolderInDifferentGroup() throws Exception {
+		BookmarksFolder folder = BookmarksTestUtil.addFolder(
+			_group1.getGroupId(), RandomTestUtil.randomString());
+
+		_group2 = GroupTestUtil.addGroup();
+
+		Assert.assertThrows(
+			NoSuchFolderException.class,
+			() -> BookmarksEntryServiceUtil.addEntry(
+				_group2.getGroupId(), folder.getFolderId(),
+				RandomTestUtil.randomString(), "http://www.liferay.com",
+				RandomTestUtil.randomString(),
+				ServiceContextTestUtil.getServiceContext(
+					_group2.getGroupId())));
+	}
+
+	private void _testMoveEntryWithFolderInDifferentGroup() throws Exception {
+		_group2 = GroupTestUtil.addGroup();
+
+		BookmarksEntry entry = BookmarksTestUtil.addEntry(
+			_group2.getGroupId(), true);
+
+		BookmarksFolder folder = BookmarksTestUtil.addFolder(
+			_group1.getGroupId(), RandomTestUtil.randomString());
+
+		Assert.assertThrows(
+			NoSuchFolderException.class,
+			() -> BookmarksEntryServiceUtil.moveEntry(
+				entry.getEntryId(), folder.getFolderId()));
+	}
+
+	private void _testUpdateEntryWithFolderInDifferentGroup() throws Exception {
+		_group2 = GroupTestUtil.addGroup();
+
+		BookmarksEntry entry = BookmarksTestUtil.addEntry(
+			_group2.getGroupId(), true);
+
+		BookmarksFolder folder = BookmarksTestUtil.addFolder(
+			_group1.getGroupId(), RandomTestUtil.randomString());
+
+		Assert.assertThrows(
+			NoSuchFolderException.class,
+			() -> BookmarksEntryServiceUtil.updateEntry(
+				entry.getEntryId(), _group2.getGroupId(), folder.getFolderId(),
+				entry.getName(), entry.getUrl(), entry.getDescription(),
+				ServiceContextTestUtil.getServiceContext(
+					_group2.getGroupId())));
+	}
+
 	@DeleteAfterTestRun
-	private Group _group;
+	private Group _group1;
+
+	@DeleteAfterTestRun
+	private Group _group2;
 
 	@Inject
 	private ResourcePermissionLocalService _resourcePermissionLocalService;

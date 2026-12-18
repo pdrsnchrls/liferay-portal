@@ -1,3 +1,7 @@
+jest.mock('settings/data-sources/connectors/queries/fetchConnectors', () => ({
+	fetchConnectors: jest.fn(() => Promise.resolve([])),
+}));
+
 import * as API from 'shared/api';
 import * as data from 'test/data';
 import DataSourceList, {
@@ -10,11 +14,11 @@ import DataSourceList, {
 import mockStore, {mockStoreData} from 'test/mock-store';
 import React from 'react';
 import {DataSourceStates, DataSourceTypes} from 'shared/util/constants';
+import {fetchConnectors} from 'settings/data-sources/connectors/queries/fetchConnectors';
 import {fireEvent, render, screen} from '@testing-library/react';
-import {MemoryRouter, Route, Routes as RouterRoutes} from 'react-router-dom';
 import {Provider} from 'react-redux';
-import {Routes} from 'shared/util/router';
 import {TimeZone} from 'shared/util/records';
+import {WorkspacePage} from 'test/mock-page-context';
 
 describe('DataSourceList exports', () => {
 	describe('disableRow', () => {
@@ -211,10 +215,8 @@ describe('DataSourceList exports', () => {
 	});
 
 	describe('DataSourceName', () => {
-		const renderInRouter = ui => render(<MemoryRouter>{ui}</MemoryRouter>);
-
 		it('renders a link to the data source when not being deleted', () => {
-			const {container, getByText} = renderInRouter(
+			const {container, getByText} = render(
 				<DataSourceName
 					data={{
 						id: 'ds-1',
@@ -233,7 +235,7 @@ describe('DataSourceList exports', () => {
 		});
 
 		it('renders the name as plain text (no link) while the data source is being deleted', () => {
-			const {container, getByText} = renderInRouter(
+			const {container, getByText} = render(
 				<DataSourceName
 					data={{
 						id: 'ds-1',
@@ -276,19 +278,53 @@ describe('DataSourceList', () => {
 					)
 				)}
 			>
-				<MemoryRouter
-					initialEntries={['/workspace/23/settings/data-source']}
-				>
-					<RouterRoutes>
-						<Route
-							element={<DataSourceList />}
-							path={`${Routes.SETTINGS_DATA_SOURCE_LIST}/*`}
-						/>
-					</RouterRoutes>
-				</MemoryRouter>
+				<WorkspacePage friendlyURL='/data-sources'>
+					<DataSourceList />
+				</WorkspacePage>
 			</Provider>
 		);
 
 		expect(await screen.findByText('Jun 9, 2026')).toBeInTheDocument();
+	});
+
+	it('lists backend connectors by name, except those with their own form', async () => {
+		API.dataSource.search.mockResolvedValue({
+			items: [data.mockCSVDataSource(1)],
+			total: 1,
+		});
+
+		fetchConnectors.mockResolvedValue([
+			{
+				authSchemes: [],
+				fieldSelectionEnabled: true,
+				name: 'Salesforce',
+				providerType: DataSourceTypes.Salesforce,
+			},
+			{
+				authSchemes: [],
+				fieldSelectionEnabled: true,
+				name: 'Zoho CRM',
+				providerType: 'ZOHO_CRM',
+			},
+		]);
+
+		render(
+			<Provider store={mockStore(mockStoreData)}>
+				<WorkspacePage friendlyURL="/data-sources" ldpEnabled>
+					<DataSourceList />
+				</WorkspacePage>
+			</Provider>
+		);
+
+		fireEvent.click(
+			await screen.findByRole('button', {name: /add data source/i})
+		);
+
+		expect(
+			await screen.findByRole('menuitem', {name: 'Zoho CRM'})
+		).toBeInTheDocument();
+		expect(
+			screen.getAllByRole('menuitem', {name: 'Salesforce'})
+		).toHaveLength(1);
 	});
 });

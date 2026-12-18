@@ -19,6 +19,7 @@ import com.liferay.bulk.rest.dto.v1_0.DeleteObjectBulkSelectionAction;
 import com.liferay.bulk.rest.dto.v1_0.DueDateObjectBulkSelectionAction;
 import com.liferay.bulk.rest.dto.v1_0.EditObjectCategoriesBulkSelectionAction;
 import com.liferay.bulk.rest.dto.v1_0.EditObjectTagsBulkSelectionAction;
+import com.liferay.bulk.rest.dto.v1_0.GeneratePIMProductVariantsBulkSelectionAction;
 import com.liferay.bulk.rest.dto.v1_0.MoveObjectBulkSelectionAction;
 import com.liferay.bulk.rest.dto.v1_0.PermissionObjectBulkSelectionAction;
 import com.liferay.bulk.rest.dto.v1_0.SelectionScope;
@@ -40,6 +41,7 @@ import com.liferay.layout.service.LayoutClassedModelUsageLocalService;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.constants.ObjectEntryFolderConstants;
 import com.liferay.object.entry.util.ObjectEntryThreadLocal;
+import com.liferay.object.exception.NoSuchObjectEntryFolderException;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectEntry;
 import com.liferay.object.model.ObjectEntryFolder;
@@ -51,6 +53,7 @@ import com.liferay.object.rest.filter.factory.FilterFactory;
 import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.object.service.ObjectEntryFolderLocalService;
 import com.liferay.object.service.ObjectEntryLocalService;
+import com.liferay.object.service.ObjectEntryService;
 import com.liferay.object.service.ObjectEntryVersionLocalService;
 import com.liferay.object.service.ObjectRelationshipLocalService;
 import com.liferay.petra.sql.dsl.expression.Predicate;
@@ -71,7 +74,10 @@ import com.liferay.portal.kernel.search.Sort;
 import com.liferay.portal.kernel.search.TermQuery;
 import com.liferay.portal.kernel.search.filter.Filter;
 import com.liferay.portal.kernel.search.filter.QueryFilter;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
+import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.security.permission.ResourceActionsUtil;
+import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermission;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
@@ -147,6 +153,15 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 
 		BulkSelection<Object> bulkSelection =
 			bulkActionBulkSelectionFactory.create();
+
+		if (BulkAction.Type.GENERATE_PIM_PRODUCT_VARIANTS_BULK_SELECTION_ACTION.
+				equals(bulkAction.getType()) &&
+			(bulkSelection.getSize() != 1)) {
+
+			throw new BadRequestException(
+				"Generating PIM product variants is only supported with a " +
+					"single item");
+		}
 
 		if (bulkSelection.getSize() == 0) {
 			return new BulkActionTask();
@@ -505,6 +520,21 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 
 			return _expireObjectBulkSelectionAction;
 		}
+		else if (BulkAction.Type.
+					GENERATE_PIM_PRODUCT_VARIANTS_BULK_SELECTION_ACTION.equals(
+						type)) {
+
+			BulkSelectionAction<Object>
+				generatePIMProductVariantsBulkSelectionAction =
+					_generatePIMProductVariantsBulkSelectionActionSnapshot.
+						get();
+
+			if (generatePIMProductVariantsBulkSelectionAction == null) {
+				throw new UnsupportedOperationException();
+			}
+
+			return generatePIMProductVariantsBulkSelectionAction;
+		}
 		else if (BulkAction.Type.MOVE_OBJECT_BULK_SELECTION_ACTION.equals(
 					type)) {
 
@@ -529,6 +559,16 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 					type)) {
 
 			return _statusObjectBulkSelectionAction;
+		}
+		else if (BulkAction.Type.SUBSCRIBE_OBJECT_BULK_SELECTION_ACTION.equals(
+					type)) {
+
+			return _subscribeObjectBulkSelectionAction;
+		}
+		else if (BulkAction.Type.UNSUBSCRIBE_OBJECT_BULK_SELECTION_ACTION.
+					equals(type)) {
+
+			return _unsubscribeObjectBulkSelectionAction;
 		}
 		else if (BulkAction.Type.
 					UPDATE_EXPIRATION_DATE_OBJECT_BULK_SELECTION_ACTION.equals(
@@ -736,6 +776,19 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 
 			return hashMapWrapper.build();
 		}
+		else if (BulkAction.Type.
+					GENERATE_PIM_PRODUCT_VARIANTS_BULK_SELECTION_ACTION.equals(
+						type)) {
+
+			GeneratePIMProductVariantsBulkSelectionAction
+				generatePIMProductVariantsBulkAction =
+					(GeneratePIMProductVariantsBulkSelectionAction)bulkAction;
+
+			return hashMapWrapper.put(
+				"objectFieldNames",
+				generatePIMProductVariantsBulkAction.getObjectFieldNames()
+			).build();
+		}
 		else if (BulkAction.Type.MOVE_OBJECT_BULK_SELECTION_ACTION.equals(
 					type)) {
 
@@ -782,6 +835,16 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 			return hashMapWrapper.put(
 				"status", statusBulkAction.getStatus()
 			).build();
+		}
+		else if (BulkAction.Type.SUBSCRIBE_OBJECT_BULK_SELECTION_ACTION.equals(
+					type)) {
+
+			return hashMapWrapper.build();
+		}
+		else if (BulkAction.Type.UNSUBSCRIBE_OBJECT_BULK_SELECTION_ACTION.
+					equals(type)) {
+
+			return hashMapWrapper.build();
 		}
 		else if (BulkAction.Type.UPDATE_OBJECT_VALUES_BULK_SELECTION_ACTION.
 					equals(type)) {
@@ -891,6 +954,15 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 		ObjectEntryFolder objectEntryFolder =
 			_objectEntryFolderLocalService.getObjectEntryFolder(
 				objectObjectEntryFolderId);
+
+		if (!_objectEntryFolderModelResourcePermission.contains(
+				PermissionThreadLocal.getPermissionChecker(), objectEntryFolder,
+				ActionKeys.VIEW)) {
+
+			throw new NoSuchObjectEntryFolderException(
+				"No ObjectEntryFolder exists with the primary key " +
+					objectObjectEntryFolderId);
+		}
 
 		List<BulkActionItem> bulkActionItems = transform(
 			_objectEntryLocalService.getObjectEntryFolderObjectEntries(
@@ -1114,7 +1186,9 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 			});
 	}
 
-	private BulkActionItem _toBulkActionItem(long classPK) {
+	private BulkActionItem _toBulkActionItem(long classPK)
+		throws PortalException {
+
 		ObjectEntry objectEntry = _objectEntryLocalService.fetchObjectEntry(
 			classPK);
 
@@ -1132,7 +1206,20 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 		return _toBulkActionItem(objectEntryFolder);
 	}
 
-	private BulkActionItem _toBulkActionItem(ObjectEntry objectEntry) {
+	private BulkActionItem _toBulkActionItem(ObjectEntry objectEntry)
+		throws PortalException {
+
+		ModelResourcePermission<ObjectEntry> modelResourcePermission =
+			_objectEntryService.getModelResourcePermission(
+				objectEntry.getObjectDefinitionId());
+
+		if (!modelResourcePermission.contains(
+				PermissionThreadLocal.getPermissionChecker(), objectEntry,
+				ActionKeys.VIEW)) {
+
+			return null;
+		}
+
 		BulkActionItem bulkActionItem = new BulkActionItem();
 
 		bulkActionItem.setClassPK(objectEntry::getObjectEntryId);
@@ -1169,7 +1256,15 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 	}
 
 	private BulkActionItem _toBulkActionItem(
-		ObjectEntryFolder objectEntryFolder) {
+			ObjectEntryFolder objectEntryFolder)
+		throws PortalException {
+
+		if (!_objectEntryFolderModelResourcePermission.contains(
+				PermissionThreadLocal.getPermissionChecker(), objectEntryFolder,
+				ActionKeys.VIEW)) {
+
+			return null;
+		}
 
 		BulkActionItem bulkActionItem = new BulkActionItem();
 
@@ -1234,6 +1329,11 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 			Snapshot.cast(BulkSelectionAction.class),
 			"(bulk.selection.action.key=assign.to.object)", true);
 	private static final EntityModel _entityModel = new BulkActionEntityModel();
+	private static final Snapshot<BulkSelectionAction<Object>>
+		_generatePIMProductVariantsBulkSelectionActionSnapshot = new Snapshot<>(
+			BulkActionResourceImpl.class,
+			Snapshot.cast(BulkSelectionAction.class),
+			"(bulk.selection.action.key=generate.pim.product.variants)", true);
 
 	@Reference(target = "(bulk.selection.action.key=add.object.to.project)")
 	private BulkSelectionAction<Object> _addObjectToProjectBulkSelectionAction;
@@ -1321,8 +1421,17 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 	@Reference
 	private ObjectEntryFolderLocalService _objectEntryFolderLocalService;
 
+	@Reference(
+		target = "(model.class.name=com.liferay.object.model.ObjectEntryFolder)"
+	)
+	private ModelResourcePermission<ObjectEntryFolder>
+		_objectEntryFolderModelResourcePermission;
+
 	@Reference
 	private ObjectEntryLocalService _objectEntryLocalService;
+
+	@Reference
+	private ObjectEntryService _objectEntryService;
 
 	@Reference
 	private ObjectEntryVersionLocalService _objectEntryVersionLocalService;
@@ -1362,8 +1471,14 @@ public class BulkActionResourceImpl extends BaseBulkActionResourceImpl {
 	@Reference(target = "(bulk.selection.action.key=status.object)")
 	private BulkSelectionAction<Object> _statusObjectBulkSelectionAction;
 
+	@Reference(target = "(bulk.selection.action.key=subscribe.object)")
+	private BulkSelectionAction<Object> _subscribeObjectBulkSelectionAction;
+
 	@Reference
 	private TrashHelper _trashHelper;
+
+	@Reference(target = "(bulk.selection.action.key=unsubscribe.object)")
+	private BulkSelectionAction<Object> _unsubscribeObjectBulkSelectionAction;
 
 	@Reference(
 		target = "(bulk.selection.action.key=update.expiration.date.object)"

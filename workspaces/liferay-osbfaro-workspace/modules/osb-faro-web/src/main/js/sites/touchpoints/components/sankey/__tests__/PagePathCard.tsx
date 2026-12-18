@@ -2,11 +2,12 @@ import BasePage from 'shared/components/base-page';
 import PagePathCard from '../PagePathCard';
 import React from 'react';
 import {CHART_COLORS, MAIN_NODE_COLOR, SECONDARY_NODE_COLOR} from '../utils';
-import {cleanup, fireEvent, getByTestId, render} from 'test/render';
+import {fireEvent, getByTestId, render} from 'test/render';
 import {mockPagePathReq} from 'test/graphql-data';
 import {RangeKeyTimeRanges} from 'shared/util/constants';
 import {RangeSelectors} from 'shared/types';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
+import {WorkspacePage} from 'test/mock-page-context';
 
 const PREVIOUS_PATH_NODES = [
 	{
@@ -123,28 +124,38 @@ const renderCard = ({
 	reqOptions?: Record<string, unknown>;
 	segmentId?: string;
 }) =>
-	render(<PagePathCard rangeSelectors={rangeSelectors} />, {
-		apolloMocks: [
-			mockPagePathReq(data, {
-				accountId,
-				segmentId,
-				...reqOptions,
-			} as any),
-		],
-		path: '/workspace/:groupId/:channelId/sites/pages/overview/:touchpoint/:title/*',
-		route: '/workspace/4567/123/sites/pages/overview/https%3A%2F%2Fliferay.com%2Fhome/Liferay%20DXP%20-%20Home?rangeKey=30',
-		wrapper: ({children}) => (
-			<BasePage.Context.Provider
-				value={{accountId, filters: {}, router: {}, segmentId}}
-			>
-				{children}
-			</BasePage.Context.Provider>
-		),
-	});
+	render(
+		<WorkspacePage
+			channelId="123"
+			friendlyURL="/page-overview"
+			groupId="4567"
+			params={{
+				rangeKey: '30',
+				title: 'Liferay DXP - Home',
+				touchpoint: 'https://liferay.com/home',
+			}}
+		>
+			<PagePathCard rangeSelectors={rangeSelectors} />
+		</WorkspacePage>,
+		{
+			apolloMocks: [
+				mockPagePathReq(data, {
+					accountId,
+					segmentId,
+					...reqOptions,
+				} as any),
+			],
+			wrapper: ({children}) => (
+				<BasePage.Context.Provider
+					value={{accountId, filters: {}, router: {}, segmentId}}
+				>
+					{children}
+				</BasePage.Context.Provider>
+			),
+		}
+	);
 
 describe('PagePathCard', () => {
-	afterEach(cleanup);
-
 	it('should render', async () => {
 		const {container} = renderCard({data: DATA});
 
@@ -311,7 +322,7 @@ describe('PagePathCard', () => {
 
 		expect(link).toHaveAttribute(
 			'href',
-			'/workspace/4567/123/sites/pages/overview/https%3A%2F%2Fwww.liferay.com/Liferay%20Home%20Page?rangeKey=0'
+			'/page-overview?rangeKey=0&title=Liferay+Home+Page&touchpoint=https%3A%2F%2Fwww.liferay.com'
 		);
 	});
 
@@ -332,7 +343,7 @@ describe('PagePathCard', () => {
 
 		expect(link).toHaveAttribute(
 			'href',
-			'/workspace/4567/123/sites/pages/overview/https%3A%2F%2Fwww.liferay.com/Liferay%20Home%20Page?rangeKey=0'
+			'/page-overview?rangeKey=0&title=Liferay+Home+Page&touchpoint=https%3A%2F%2Fwww.liferay.com'
 		);
 	});
 });

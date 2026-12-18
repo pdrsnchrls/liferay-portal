@@ -41,7 +41,6 @@ import com.liferay.object.constants.ObjectFieldSettingConstants;
 import com.liferay.object.constants.ObjectRelationshipConstants;
 import com.liferay.object.constants.ObjectWebKeys;
 import com.liferay.object.display.context.ObjectEntryDisplayContext;
-import com.liferay.object.exception.NoSuchObjectLayoutException;
 import com.liferay.object.exception.NoSuchObjectRelationshipException;
 import com.liferay.object.field.business.type.ObjectFieldBusinessType;
 import com.liferay.object.field.business.type.ObjectFieldBusinessTypeRegistry;
@@ -330,11 +329,11 @@ public class ObjectEntryDisplayContextImpl
 				}
 
 				com.liferay.object.model.ObjectEntry
-					grandParentServiceBuilderObjectEntry =
+					serviceBuilderGrandParentObjectEntry =
 						_objectEntryLocalService.getObjectEntry(
 							grandParentNode.getPrimaryKey());
 
-				return grandParentServiceBuilderObjectEntry.
+				return serviceBuilderGrandParentObjectEntry.
 					getExternalReferenceCode();
 			}
 		).setParameter(
@@ -507,17 +506,8 @@ public class ObjectEntryDisplayContextImpl
 	public ObjectLayout getObjectLayout() throws PortalException {
 		ObjectDefinition objectDefinition = getObjectDefinition1();
 
-		try {
-			return _objectLayoutLocalService.getDefaultObjectLayout(
-				objectDefinition.getObjectDefinitionId());
-		}
-		catch (NoSuchObjectLayoutException noSuchObjectLayoutException) {
-			if (_log.isDebugEnabled()) {
-				_log.debug(noSuchObjectLayoutException);
-			}
-
-			return null;
-		}
+		return _objectLayoutLocalService.fetchDefaultObjectLayout(
+			objectDefinition.getObjectDefinitionId());
 	}
 
 	@Override
@@ -1467,8 +1457,7 @@ public class ObjectEntryDisplayContextImpl
 				ddmFormField.setProperty("visible", false);
 			}
 		}
-		else if (StringUtil.equals(
-					objectField.getBusinessType(),
+		else if (objectField.compareBusinessType(
 					ObjectFieldConstants.BUSINESS_TYPE_ATTACHMENT) &&
 				 (objectEntry != null)) {
 
@@ -1482,8 +1471,7 @@ public class ObjectEntryDisplayContextImpl
 
 			ddmFormField.setProperty("objectEntryId", objectEntry.getId());
 		}
-		else if (StringUtil.equals(
-					objectField.getBusinessType(),
+		else if (objectField.compareBusinessType(
 					ObjectFieldConstants.BUSINESS_TYPE_LOCATION)) {
 
 			ddmFormField.setProperty("groupId", _getGroupId());
@@ -1746,8 +1734,7 @@ public class ObjectEntryDisplayContextImpl
 	private ObjectFieldBusinessType _getObjectFieldBusinessType(
 		ObjectField objectField) {
 
-		if (Objects.equals(
-				objectField.getBusinessType(),
+		if (objectField.compareBusinessType(
 				ObjectFieldConstants.BUSINESS_TYPE_DATE) &&
 			objectField.isMetadata()) {
 

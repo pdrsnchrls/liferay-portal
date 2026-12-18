@@ -1,7 +1,7 @@
 import ConnectLiferayDXP from '../ConnectLiferayDXP';
 import React from 'react';
-import {cleanup, render, screen} from '@testing-library/react';
-import {useLDPEnabled} from 'shared/hooks/useLDPEnabled';
+import {render, screen} from '@testing-library/react';
+import {WorkspacePage} from 'test/mock-page-context';
 
 jest.mock('settings/components/base-page/WizardPage', () => ({
 	__esModule: true,
@@ -14,17 +14,7 @@ jest.mock('settings/components/base-page/WizardPage', () => ({
 	)
 }));
 
-jest.mock('shared/hooks/useLDPEnabled', () => ({
-	useLDPEnabled: jest.fn()
-}));
-
 describe('ConnectLiferayDXP', () => {
-	afterEach(cleanup);
-
-	beforeEach(() => {
-		useLDPEnabled.mockReturnValue(false);
-	});
-
 	it.each`
 		ldpEnabled | description
 		${false}   | ${/^connect your dxp instance to analytics cloud to start tracking users visits and interactions within your sites\.$/i}
@@ -32,9 +22,11 @@ describe('ConnectLiferayDXP', () => {
 	`(
 		'describes the connection step for the plan when ldpEnabled is $ldpEnabled',
 		({description, ldpEnabled}) => {
-			useLDPEnabled.mockReturnValue(ldpEnabled);
-
-			render(<ConnectLiferayDXP />);
+			render(
+				<WorkspacePage ldpEnabled={ldpEnabled}>
+					<ConnectLiferayDXP />
+				</WorkspacePage>
+			);
 
 			expect(screen.getByText(description)).toBeInTheDocument();
 		}

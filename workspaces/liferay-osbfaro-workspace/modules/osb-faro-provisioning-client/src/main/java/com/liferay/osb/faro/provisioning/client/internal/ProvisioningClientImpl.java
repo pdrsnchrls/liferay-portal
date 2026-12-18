@@ -24,8 +24,6 @@ import com.liferay.osb.koroneiki.phloem.rest.client.dto.v1_0.Product;
 import com.liferay.osb.koroneiki.phloem.rest.client.dto.v1_0.ProductConsumption;
 import com.liferay.osb.koroneiki.phloem.rest.client.dto.v1_0.ProductPurchase;
 import com.liferay.petra.string.StringBundler;
-import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
-import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
@@ -256,7 +254,9 @@ public class ProvisioningClientImpl implements ProvisioningClient {
 			return _getOSBAccountEntry();
 		}
 
-		if (!corpProjectUuid.contains("Test")) {
+		if (!FaroPropsValues.FARO_TEST_CORP_PROJECT_UUID_ENABLED ||
+			!corpProjectUuid.contains("Test")) {
+
 			return new OSBAccountEntry(_getCorpProjectAccount(corpProjectUuid));
 		}
 
@@ -328,25 +328,9 @@ public class ProvisioningClientImpl implements ProvisioningClient {
 		externalLink.setDomain("analytics-cloud");
 		externalLink.setEntityId(String.valueOf(groupId));
 		externalLink.setEntityName("groupId");
-
-		Group group = _groupLocalService.fetchGroup(groupId);
-
-		if (FeatureFlagManagerUtil.isEnabled(
-				group.getCompanyId(), "LPD-114293")) {
-
-			externalLink.setUrl(EmailUtil.getWorkspaceURL(group) + "/sites");
-
-			return externalLink;
-		}
-
-		StringBuilder sb = new StringBuilder();
-
-		sb.append(FaroPropsValues.FARO_URL);
-		sb.append("/workspace/");
-		sb.append(groupId);
-		sb.append("/sites");
-
-		externalLink.setUrl(sb.toString());
+		externalLink.setUrl(
+			EmailUtil.getWorkspaceURL(_groupLocalService.fetchGroup(groupId)) +
+				"/sites");
 
 		return externalLink;
 	}

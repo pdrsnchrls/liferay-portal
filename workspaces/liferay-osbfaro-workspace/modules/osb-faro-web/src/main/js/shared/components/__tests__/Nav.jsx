@@ -1,8 +1,7 @@
 import ClayButton from '@clayui/button';
 import Nav from '../Nav';
 import React from 'react';
-import {cleanup, render} from '@testing-library/react';
-import {MemoryRouter} from 'react-router';
+import {render} from '@testing-library/react';
 
 const items = [
 	<Nav.Item active href='#' key={1}>
@@ -17,14 +16,10 @@ const items = [
 ];
 
 const DefaultComponent = props => (
-	<MemoryRouter>
-		<Nav children={items} {...props} />
-	</MemoryRouter>
+	<Nav children={items} {...props} />
 );
 
 describe('Nav', () => {
-	afterEach(cleanup);
-
 	it('should render', () => {
 		const {container} = render(<DefaultComponent />);
 		expect(container).toMatchSnapshot();

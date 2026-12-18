@@ -1,23 +1,18 @@
 import PaginationBar from '../PaginationBar';
 import React from 'react';
-import {cleanup, render} from '@testing-library/react';
-import {MemoryRouter} from 'react-router';
+import {render} from '@testing-library/react';
 
 const DefaultComponent = props => (
-	<MemoryRouter>
-		<PaginationBar
-			href=''
-			page={3}
-			selectedDelta={10}
-			totalItems={100}
-			{...props}
-		/>
-	</MemoryRouter>
+	<PaginationBar
+		href=''
+		page={3}
+		selectedDelta={10}
+		totalItems={100}
+		{...props}
+	/>
 );
 
 describe('PaginationBar', () => {
-	afterEach(cleanup);
-
 	it('names what it counts when the caller says so', () => {
 		const {container} = render(
 			<DefaultComponent

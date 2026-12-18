@@ -2646,6 +2646,13 @@ public class GroupLocalServiceWrapper
 			userId, group, assetCategoryIds, assetTagNames);
 	}
 
+	@Override
+	public Group updateFriendlyURL(Group group, String friendlyURL)
+		throws com.liferay.portal.kernel.exception.PortalException {
+
+		return _groupLocalService.updateFriendlyURL(group, friendlyURL);
+	}
+
 	/**
 	 * Updates the group's friendly URL.
 	 *
@@ -2675,6 +2682,22 @@ public class GroupLocalServiceWrapper
 	@Override
 	public Group updateGroup(Group group) {
 		return _groupLocalService.updateGroup(group);
+	}
+
+	/**
+	 * Updates the group's type settings.
+	 *
+	 * @param group the group
+	 * @param typeSettings the group's new type settings (optionally
+	 <code>null</code>)
+	 * @return the group
+	 * @throws PortalException if a portal exception occurred
+	 */
+	@Override
+	public Group updateGroup(Group group, String typeSettings)
+		throws com.liferay.portal.kernel.exception.PortalException {
+
+		return _groupLocalService.updateGroup(group, typeSettings);
 	}
 
 	@Override
@@ -2774,4 +2797,4 @@ public class GroupLocalServiceWrapper
 	private GroupLocalService _groupLocalService;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-1231855357
+// LIFERAY-SERVICE-BUILDER-HASH:586557223

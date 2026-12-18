@@ -36,7 +36,7 @@ LOG_ERROR="${LOG_DIR}/review.log"
 (cd "${REPO_ROOT}" && "${REVIEWER_HOME}/review.sh" --json "${MERGE_BASE}..HEAD" > "${LOG}" 2> "${LOG_ERROR}")
 ```
 
-The exit status is the verdict. `0` with a nonempty `reviewed_files` list is a clean diff, so report **PASS** and quote how many files the list holds. `0` with an empty list means that every changed file was generated, frontend, or ignored, so report **NOT VERIFIED** and say that the reviewer had nothing to review. `2` means the reviewer could not run, most often because the `claude` CLI is not on the PATH, so report **NOT VERIFIED** and quote `${LOG_ERROR}`. `1` means violations, and the log holds one JSON object whose `violations` array has an entry for each violation, with `file`, `line`, `rule`, `message`, and `fix`. A group that returned no verdict is named in `${LOG_ERROR}` even then, and the run reports the violations the other groups found. When it is, report **NOT VERIFIED** in place of a **PASS** and quote it.
+The exit status is the verdict. `0` with a nonempty `reviewed_files` list is a clean diff, so report **PASS** and quote how many files the list holds. `0` with an empty list means that every changed file was generated, frontend, or ignored, so there was nothing to review: report **NOT APPLICABLE**. `2` means the reviewer could not run, most often because the `claude` CLI is not on the PATH, so report **NOT VERIFIED** and quote `${LOG_ERROR}`. `1` means violations, and the log holds one JSON object whose `violations` array has an entry for each violation, with `file`, `line`, `rule`, `message`, and `fix`. A group that returned no verdict is named in `${LOG_ERROR}` even then, and the run reports the violations the other groups found. When it is, report **NOT VERIFIED** in place of a **PASS** and quote it.
 
 Apply the fixes. For each violation, read the rule file `${REVIEWER_HOME}/rules/<rule>-*.md` and the code around the line, then make the change the `fix` describes. A `fix` that starts with `Verify:` is one the reviewer was not sure about, so confirm it against the rule and the surrounding code first, and leave the code alone when the rule does not apply. Skip a `fix` that SourceFormatter would revert; the reviewer marks those with `SourceFormatter is authoritative`. Never edit a file that carries an `@generated` marker.
 
@@ -95,7 +95,7 @@ When `git status --porcelain` is nonempty after the fixes and the refresh, stage
 
 ## Notes
 
-Run **after** the drift validations, so the reviewer sees the regenerated tree, and **before** Source Format, Workspace Source Format, and Go Source Format, so that the formatters format the fixes. That holds in `liferay-portal-ee` too, which has no `portal-impl` to run `format-source-current-branch` from.
+Run **after** the drift validations, so the reviewer sees the regenerated tree, and **before** Source Format, Workspace Source Format, and Go Source Format, so that the formatters format the fixes.
 
 The reviewer calls the model once per rule group, and every group reads the rules that apply to it in full, so the cost is mostly fixed per run rather than per line. The groups share the instructions, the style guide, and the diff in the system prompt. The first group starts 10 seconds before the rest, so the others read the shared part from the prompt cache instead of writing it again.
 

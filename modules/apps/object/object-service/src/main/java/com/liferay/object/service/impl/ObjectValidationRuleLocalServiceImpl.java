@@ -386,9 +386,7 @@ public class ObjectValidationRuleLocalServiceImpl
 
 		objectValidationRule.setObjectValidationRuleSettings(
 			_updateObjectValidationRuleSettings(
-				objectValidationRuleSettings,
-				_objectDefinitionPersistence.fetchByPrimaryKey(
-					objectValidationRule.getObjectDefinitionId()),
+				objectValidationRuleSettings, objectDefinition,
 				objectValidationRule));
 
 		return objectValidationRule;
@@ -432,20 +430,21 @@ public class ObjectValidationRuleLocalServiceImpl
 				objectEntry.getObjectDefinitionId(), true);
 		}
 		else {
-			objectValidationRules = TransformUtil.transform(
-				externalReferenceCodes,
-				externalReferenceCode -> {
-					ObjectValidationRule objectValidationRule =
-						fetchObjectValidationRule(
-							externalReferenceCode,
-							objectEntry.getObjectDefinitionId());
+			objectValidationRules = _getObjectValidationRules(
+				TransformUtil.transform(
+					externalReferenceCodes,
+					externalReferenceCode -> {
+						ObjectValidationRule objectValidationRule =
+							fetchObjectValidationRule(
+								externalReferenceCode,
+								objectEntry.getObjectDefinitionId());
 
-					if (objectValidationRule.isActive()) {
-						return objectValidationRule;
-					}
+						if (objectValidationRule.isActive()) {
+							return objectValidationRule;
+						}
 
-					return null;
-				});
+						return null;
+					}));
 		}
 
 		_validate(
@@ -712,6 +711,8 @@ public class ObjectValidationRuleLocalServiceImpl
 					HashMapBuilder.put(
 						"entryDTO", variables.get("entryDTO")
 					).put(
+						"locale", locale
+					).put(
 						"originalEntryDTO", variables.get("originalEntryDTO")
 					).build(),
 					null);
@@ -724,7 +725,12 @@ public class ObjectValidationRuleLocalServiceImpl
 			String errorMessage = null;
 
 			if (!GetterUtil.getBoolean(results.get("validationCriteriaMet"))) {
-				errorMessage = objectValidationRule.getErrorLabel(locale);
+				errorMessage = GetterUtil.getString(
+					results.get("errorMessage"));
+
+				if (Validator.isNull(errorMessage)) {
+					errorMessage = objectValidationRule.getErrorLabel(locale);
+				}
 			}
 			else if (GetterUtil.getBoolean(results.get("invalidScript"))) {
 				errorMessage = _language.get(

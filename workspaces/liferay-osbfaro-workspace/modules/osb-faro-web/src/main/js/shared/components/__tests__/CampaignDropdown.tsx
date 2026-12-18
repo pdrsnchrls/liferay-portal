@@ -1,26 +1,15 @@
 import * as API from 'shared/api';
 import CampaignDropdown from '../CampaignDropdown';
 import React from 'react';
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
-import {MemoryRouter, Route, Routes} from 'react-router-dom';
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {WorkspacePage} from 'test/mock-page-context';
 
 const searchCampaignNames = API.campaigns.searchCampaignNames as jest.Mock;
 
 const Wrapper = ({children}: {children: React.ReactNode}) => (
-	<MemoryRouter initialEntries={['/workspace/123/456/individuals']}>
-		<Routes>
-			<Route
-				element={children}
-				path="/workspace/:groupId/:channelId/individuals"
-			/>
-		</Routes>
-	</MemoryRouter>
+	<WorkspacePage channelId="456" groupId="123">
+		{children}
+	</WorkspacePage>
 );
 
 // Opening the picker is what triggers the campaigns request.
@@ -31,8 +20,6 @@ const openPicker = () =>
 	);
 
 describe('CampaignDropdown', () => {
-	afterEach(cleanup);
-
 	beforeEach(() => {
 		searchCampaignNames.mockReset();
 		searchCampaignNames.mockReturnValue(

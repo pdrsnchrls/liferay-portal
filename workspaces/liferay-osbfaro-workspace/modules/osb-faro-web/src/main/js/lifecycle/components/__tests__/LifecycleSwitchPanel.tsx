@@ -4,18 +4,9 @@ import LifecycleSwitchPanel, {
 } from '../LifecycleSwitchPanel';
 import BasePage from 'shared/components/base-page';
 import React, {useState} from 'react';
-import {
-	act,
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-	within,
-} from 'test/render';
+import {act, fireEvent, render, screen, waitFor, within} from 'test/render';
 import {ILifecycleDetail} from 'shared/api/lifecycle';
-import {Routes, toRoute} from 'shared/util/router';
-import {useCurrentUser} from 'shared/hooks/useCurrentUser';
+import {mockCurrentUser, WorkspacePage} from 'test/mock-page-context';
 import {useRequest} from 'shared/hooks/useRequest';
 import {setBodyWidth} from 'test/body-width';
 
@@ -23,16 +14,6 @@ jest.mock('shared/hooks/useRequest', () => ({
 	useRequest: jest.fn(),
 }));
 
-jest.mock('shared/hooks/useCurrentUser', () => ({
-	useCurrentUser: jest.fn(),
-}));
-
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({channelId: '123', groupId: '23', lifecycleId: 'erc-1'}),
-}));
-
-const mockedUseCurrentUser = useCurrentUser as jest.Mock;
 const mockedUseRequest = useRequest as jest.Mock;
 
 const STAGE = {
@@ -143,7 +124,15 @@ const getPageRequests = () =>
 		.map(({variables}) => variables);
 
 const renderPanel = (props: React.ComponentProps<typeof Panel> = {}) =>
-	render(<Panel {...props} />);
+	render(
+		<WorkspacePage
+			channelId="123"
+			groupId="23"
+			params={{lifecycleId: 'erc-1'}}
+		>
+			<Panel {...props} />
+		</WorkspacePage>
+	);
 
 const getRow = (name: string) =>
 	screen.getByRole('link', {name}).closest('li') as HTMLElement;
@@ -159,26 +148,17 @@ describe('LifecycleSwitchPanel', () => {
 
 		setBodyWidth(1440);
 
-		mockedUseCurrentUser.mockReturnValue({isAdmin: () => true});
+		mockCurrentUser();
 
 		mockLifecyclesPage(LIFECYCLES);
 	});
-
-	afterEach(cleanup);
 
 	it('lists every lifecycle linking to its dashboard by external reference code', () => {
 		renderPanel();
 
 		expect(
 			screen.getByRole('link', {name: 'Partner Lifecycle'})
-		).toHaveAttribute(
-			'href',
-			toRoute(Routes.LIFECYCLE_DASHBOARD, {
-				channelId: '123',
-				groupId: '23',
-				lifecycleId: 'erc-2',
-			})
-		);
+		).toHaveAttribute('href', '/lifecycle?lifecycleId=erc-2');
 		expect(document.querySelectorAll('.list-group-item-flex')).toHaveLength(
 			3
 		);

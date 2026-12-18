@@ -18,7 +18,6 @@ import com.liferay.contacts.web.internal.constants.ContactsPortletKeys;
 import com.liferay.contacts.web.internal.util.ContactsUtil;
 import com.liferay.document.library.kernel.service.DLAppService;
 import com.liferay.petra.function.transform.TransformUtil;
-import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.AddressCityException;
 import com.liferay.portal.kernel.exception.AddressStreetException;
@@ -88,6 +87,7 @@ import com.liferay.social.kernel.model.SocialRequest;
 import com.liferay.social.kernel.model.SocialRequestConstants;
 import com.liferay.social.kernel.service.SocialRelationLocalService;
 import com.liferay.social.kernel.service.SocialRequestLocalService;
+import com.liferay.social.kernel.service.SocialRequestService;
 
 import jakarta.portlet.ActionRequest;
 import jakarta.portlet.ActionResponse;
@@ -106,6 +106,8 @@ import java.io.IOException;
 import java.io.InputStream;
 
 import java.net.URLEncoder;
+
+import java.nio.charset.StandardCharsets;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -156,7 +158,9 @@ public class ContactsCenterPortlet extends MVCPortlet {
 
 		int type = ParamUtil.getInteger(actionRequest, "type");
 
-		if (type == SocialRelationConstants.TYPE_BI_CONNECTION) {
+		if ((type != SocialRelationConstants.TYPE_UNI_ENEMY) &&
+			(type != SocialRelationConstants.TYPE_UNI_FOLLOWER)) {
+
 			return;
 		}
 
@@ -238,8 +242,10 @@ public class ContactsCenterPortlet extends MVCPortlet {
 
 		PortletResponseUtil.sendFile(
 			resourceRequest, resourceResponse,
-			URLEncoder.encode(user.getFullName(), "UTF-8") + ".vcf",
-			vCard.getBytes(StringPool.UTF8), "text/x-vcard; charset=UTF-8");
+			URLEncoder.encode(user.getFullName(), StandardCharsets.UTF_8) +
+				".vcf",
+			vCard.getBytes(StandardCharsets.UTF_8),
+			"text/x-vcard; charset=UTF-8");
 	}
 
 	public void exportVCards(
@@ -254,7 +260,8 @@ public class ContactsCenterPortlet extends MVCPortlet {
 
 		PortletResponseUtil.sendFile(
 			resourceRequest, resourceResponse, "vcards.vcf",
-			vCards.getBytes(StringPool.UTF8), "text/x-vcard; charset=UTF-8");
+			vCards.getBytes(StandardCharsets.UTF_8),
+			"text/x-vcard; charset=UTF-8");
 	}
 
 	public void getContact(
@@ -384,19 +391,25 @@ public class ContactsCenterPortlet extends MVCPortlet {
 			RenderRequest renderRequest, RenderResponse renderResponse)
 		throws IOException, PortletException {
 
-		ThemeDisplay themeDisplay = (ThemeDisplay)renderRequest.getAttribute(
-			WebKeys.THEME_DISPLAY);
-
 		long userId = ParamUtil.getLong(renderRequest, "userId");
 
-		if (!themeDisplay.isSignedIn() && (userId > 0) &&
-			!_isMember(themeDisplay, userId)) {
+		if (userId > 0) {
+			ThemeDisplay themeDisplay =
+				(ThemeDisplay)renderRequest.getAttribute(WebKeys.THEME_DISPLAY);
 
-			SessionErrors.add(renderRequest, PrincipalException.class);
+			User user = userLocalService.fetchUser(userId);
 
-			include("/error.jsp", renderRequest, renderResponse);
+			if ((user == null) ||
+				(user.getCompanyId() != themeDisplay.getCompanyId()) ||
+				(!themeDisplay.isSignedIn() &&
+				 !_isMember(themeDisplay, userId))) {
 
-			return;
+				SessionErrors.add(renderRequest, PrincipalException.class);
+
+				include("/error.jsp", renderRequest, renderResponse);
+
+				return;
+			}
 		}
 
 		super.render(renderRequest, renderResponse);
@@ -720,7 +733,7 @@ public class ContactsCenterPortlet extends MVCPortlet {
 				status = SocialRequestConstants.STATUS_IGNORE;
 			}
 
-			socialRequestLocalService.updateRequest(
+			socialRequestService.updateRequest(
 				socialRequestId, status, themeDisplay);
 
 			if (status == SocialRequestConstants.STATUS_CONFIRM) {
@@ -788,6 +801,9 @@ public class ContactsCenterPortlet extends MVCPortlet {
 
 	@Reference
 	protected SocialRequestLocalService socialRequestLocalService;
+
+	@Reference
+	protected SocialRequestService socialRequestService;
 
 	@Reference
 	protected UserLocalService userLocalService;
@@ -974,7 +990,19 @@ public class ContactsCenterPortlet extends MVCPortlet {
 				params.put("usersGroups", group.getGroupId());
 			}
 			else if (filterBy.startsWith(ContactsConstants.FILTER_BY_GROUP)) {
-				params.put("usersGroups", ContactsUtil.getGroupId(filterBy));
+				long groupId = ContactsUtil.getGroupId(filterBy);
+
+				if (!groupLocalService.hasUserGroup(
+						themeDisplay.getUserId(), groupId)) {
+
+					return jsonObject.put(
+						"count", 0
+					).put(
+						"users", jsonArray
+					);
+				}
+
+				params.put("usersGroups", groupId);
 			}
 
 			List<User> users1 = null;
@@ -1136,7 +1164,8 @@ public class ContactsCenterPortlet extends MVCPortlet {
 		throws Exception {
 
 		return _getUserJSONObject(
-			portletResponse, themeDisplay, userLocalService.getUser(userId));
+			portletResponse, themeDisplay,
+			userLocalService.getUserById(themeDisplay.getCompanyId(), userId));
 	}
 
 	private JSONObject _getUserJSONObject(

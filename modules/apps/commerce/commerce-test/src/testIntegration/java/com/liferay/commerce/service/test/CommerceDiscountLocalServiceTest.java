@@ -26,7 +26,6 @@ import com.liferay.commerce.product.model.CPInstance;
 import com.liferay.commerce.product.model.CommerceCatalog;
 import com.liferay.commerce.product.model.CommerceChannel;
 import com.liferay.commerce.product.test.util.CPTestUtil;
-import com.liferay.commerce.service.CommerceOrderLocalService;
 import com.liferay.commerce.test.util.CommerceTestUtil;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
@@ -36,7 +35,7 @@ import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
+import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -53,7 +52,6 @@ import java.util.List;
 
 import org.frutilla.FrutillaRule;
 
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.ClassRule;
@@ -72,8 +70,7 @@ public class CommerceDiscountLocalServiceTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
 			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE,
-			SynchronousDestinationTestRule.INSTANCE);
+			PermissionCheckerMethodTestRule.INSTANCE);
 
 	@Before
 	public void setUp() throws Exception {
@@ -121,13 +118,6 @@ public class CommerceDiscountLocalServiceTest {
 		_commercePricingConfiguration =
 			_configurationProvider.getSystemConfiguration(
 				CommercePricingConfiguration.class);
-	}
-
-	@After
-	public void tearDown() throws Exception {
-		for (CommerceOrder commerceOrder : _commerceOrders) {
-			_commerceOrderLocalService.deleteCommerceOrder(commerceOrder);
-		}
 	}
 
 	@Test
@@ -925,10 +915,9 @@ public class CommerceDiscountLocalServiceTest {
 	@Inject
 	private CommerceDiscountLocalService _commerceDiscountLocalService;
 
-	@Inject
-	private CommerceOrderLocalService _commerceOrderLocalService;
-
+	@DeleteAfterTestRun
 	private final List<CommerceOrder> _commerceOrders = new ArrayList<>();
+
 	private CommercePricingConfiguration _commercePricingConfiguration;
 
 	@Inject

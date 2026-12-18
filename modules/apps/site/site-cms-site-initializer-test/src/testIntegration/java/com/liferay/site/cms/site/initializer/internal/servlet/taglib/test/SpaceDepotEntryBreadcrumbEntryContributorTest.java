@@ -75,6 +75,7 @@ public class SpaceDepotEntryBreadcrumbEntryContributorTest {
 
 	private DepotEntry _addDepotEntry() throws Exception {
 		DepotEntry depotEntry = _depotEntryLocalService.addDepotEntry(
+			TestPropsValues.getUserId(),
 			HashMapBuilder.put(
 				LocaleUtil.getDefault(), RandomTestUtil.randomString()
 			).build(),
@@ -202,8 +203,7 @@ public class SpaceDepotEntryBreadcrumbEntryContributorTest {
 			breadcrumbEntries.subList(1, breadcrumbEntries.size()),
 			originalBreadcrumbEntries);
 
-		_assertBreadcrumbEntryNotBrowsable(
-			breadcrumbEntries.get(breadcrumbEntries.size() - 1));
+		_assertBreadcrumbEntryNotBrowsable(breadcrumbEntries.getLast());
 
 		Assert.assertEquals(
 			breadcrumbEntries.toString(), originalBreadcrumbEntries.size() + 1,
@@ -232,8 +232,7 @@ public class SpaceDepotEntryBreadcrumbEntryContributorTest {
 			_language.get(mockHttpServletRequest, "home"),
 			homeBreadcrumbEntry.getTitle());
 
-		_assertBreadcrumbEntryNotBrowsable(
-			breadcrumbEntries.get(breadcrumbEntries.size() - 1));
+		_assertBreadcrumbEntryNotBrowsable(breadcrumbEntries.getLast());
 
 		Assert.assertEquals(
 			breadcrumbEntries.toString(), 2, breadcrumbEntries.size());

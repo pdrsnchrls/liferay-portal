@@ -21,11 +21,14 @@ import com.liferay.bulk.rest.client.dto.v1_0.DuplicateObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.EditObjectCategoriesBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.EditObjectTagsBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.ExpireObjectBulkSelectionAction;
+import com.liferay.bulk.rest.client.dto.v1_0.GeneratePIMProductVariantsBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.MoveObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.PermissionObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.ResetPermissionObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.RestoreObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.StatusObjectBulkSelectionAction;
+import com.liferay.bulk.rest.client.dto.v1_0.SubscribeObjectBulkSelectionAction;
+import com.liferay.bulk.rest.client.dto.v1_0.UnsubscribeObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.UpdateExpirationDateObjectBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.UpdateObjectValuesBulkSelectionAction;
 import com.liferay.bulk.rest.client.dto.v1_0.UpdateReviewDateObjectBulkSelectionAction;
@@ -149,6 +152,15 @@ public class BulkActionSerDes {
 					(ExpireObjectBulkSelectionAction)bulkAction);
 			}
 
+			if (typeString.equals(
+					"GeneratePIMProductVariantsBulkSelectionAction")) {
+
+				return GeneratePIMProductVariantsBulkSelectionActionSerDes.
+					toJSON(
+						(GeneratePIMProductVariantsBulkSelectionAction)
+							bulkAction);
+			}
+
 			if (typeString.equals("MoveObjectBulkSelectionAction")) {
 				return MoveObjectBulkSelectionActionSerDes.toJSON(
 					(MoveObjectBulkSelectionAction)bulkAction);
@@ -172,6 +184,16 @@ public class BulkActionSerDes {
 			if (typeString.equals("StatusObjectBulkSelectionAction")) {
 				return StatusObjectBulkSelectionActionSerDes.toJSON(
 					(StatusObjectBulkSelectionAction)bulkAction);
+			}
+
+			if (typeString.equals("SubscribeObjectBulkSelectionAction")) {
+				return SubscribeObjectBulkSelectionActionSerDes.toJSON(
+					(SubscribeObjectBulkSelectionAction)bulkAction);
+			}
+
+			if (typeString.equals("UnsubscribeObjectBulkSelectionAction")) {
+				return UnsubscribeObjectBulkSelectionActionSerDes.toJSON(
+					(UnsubscribeObjectBulkSelectionAction)bulkAction);
 			}
 
 			if (typeString.equals(
@@ -352,6 +374,13 @@ public class BulkActionSerDes {
 					return ExpireObjectBulkSelectionAction.toDTO(json);
 				}
 
+				if (typeString.equals(
+						"GeneratePIMProductVariantsBulkSelectionAction")) {
+
+					return GeneratePIMProductVariantsBulkSelectionAction.toDTO(
+						json);
+				}
+
 				if (typeString.equals("MoveObjectBulkSelectionAction")) {
 					return MoveObjectBulkSelectionAction.toDTO(json);
 				}
@@ -372,6 +401,14 @@ public class BulkActionSerDes {
 
 				if (typeString.equals("StatusObjectBulkSelectionAction")) {
 					return StatusObjectBulkSelectionAction.toDTO(json);
+				}
+
+				if (typeString.equals("SubscribeObjectBulkSelectionAction")) {
+					return SubscribeObjectBulkSelectionAction.toDTO(json);
+				}
+
+				if (typeString.equals("UnsubscribeObjectBulkSelectionAction")) {
+					return UnsubscribeObjectBulkSelectionAction.toDTO(json);
 				}
 
 				if (typeString.equals(
@@ -523,4 +560,4 @@ public class BulkActionSerDes {
 	}
 
 }
-// LIFERAY-REST-BUILDER-HASH:-282095684
+// LIFERAY-REST-BUILDER-HASH:1364785083

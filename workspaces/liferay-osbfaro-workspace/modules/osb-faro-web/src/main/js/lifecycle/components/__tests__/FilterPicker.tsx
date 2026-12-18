@@ -1,39 +1,35 @@
 import * as API from 'shared/api';
 import FilterPicker from '../FilterPicker';
 import React from 'react';
-import {cleanup, fireEvent, render, screen, waitFor} from 'test/render';
+import {fireEvent, render, screen, waitFor} from 'test/render';
 import {LifecycleContextProvider} from '../../context/LifecycleContext';
+import {WorkspacePage} from 'test/mock-page-context';
 import {
 	mockListGeometry,
 	mockPaginatedFieldValues,
 	scrollListToBottom,
 } from 'test/infinite-scroll';
 
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
-	useParams: () => ({channelId: '456', groupId: '2000'}),
-}));
-
 const fetchFieldValues = API.accounts.fetchFieldValues as jest.Mock;
 
 const renderFilter = (props = {}) =>
 	render(
-		<LifecycleContextProvider lifecycleId="1">
-			<FilterPicker
-				entityLabel="Industries"
-				fieldMappingFieldName="industry"
-				filterKey="industryFilter"
-				{...props}
-			/>
-		</LifecycleContextProvider>
+		<WorkspacePage channelId="456" groupId="2000">
+			<LifecycleContextProvider lifecycleId="1">
+				<FilterPicker
+					entityLabel="Industries"
+					fieldMappingFieldName="industry"
+					filterKey="industryFilter"
+					{...props}
+				/>
+			</LifecycleContextProvider>
+		</WorkspacePage>
 	);
 
 const getTrigger = (name = 'Filter By Industries') =>
 	screen.getByRole('combobox', {name});
 
 describe('FilterPicker', () => {
-	afterEach(cleanup);
-
 	beforeEach(() => {
 		fetchFieldValues.mockReset();
 		fetchFieldValues.mockResolvedValue({items: ['Tech', 'Finance']});

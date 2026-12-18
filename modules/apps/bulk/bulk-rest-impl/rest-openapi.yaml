@@ -57,11 +57,14 @@ components:
                     EditObjectCategoriesBulkSelectionAction: "#/components/schemas/EditObjectCategoriesBulkSelectionAction"
                     EditObjectTagsBulkSelectionAction: "#/components/schemas/EditObjectTagsBulkSelectionAction"
                     ExpireObjectBulkSelectionAction: "#/components/schemas/ExpireObjectBulkSelectionAction"
+                    GeneratePIMProductVariantsBulkSelectionAction: "#/components/schemas/GeneratePIMProductVariantsBulkSelectionAction"
                     MoveObjectBulkSelectionAction: "#/components/schemas/MoveObjectBulkSelectionAction"
                     PermissionObjectBulkSelectionAction: "#/components/schemas/PermissionObjectBulkSelectionAction"
                     ResetPermissionObjectBulkSelectionAction: "#/components/schemas/ResetPermissionObjectBulkSelectionAction"
                     RestoreObjectBulkSelectionAction: "#/components/schemas/RestoreObjectBulkSelectionAction"
                     StatusObjectBulkSelectionAction: "#/components/schemas/StatusObjectBulkSelectionAction"
+                    SubscribeObjectBulkSelectionAction: "#/components/schemas/SubscribeObjectBulkSelectionAction"
+                    UnsubscribeObjectBulkSelectionAction: "#/components/schemas/UnsubscribeObjectBulkSelectionAction"
                     UpdateExpirationDateObjectBulkSelectionAction: "#/components/schemas/UpdateExpirationDateObjectBulkSelectionAction"
                     UpdateObjectValuesBulkSelectionAction: "#/components/schemas/UpdateObjectValuesBulkSelectionAction"
                     UpdateReviewDateObjectBulkSelectionAction: "#/components/schemas/UpdateReviewDateObjectBulkSelectionAction"
@@ -88,12 +91,15 @@ components:
                         -   DuplicateObjectBulkSelectionAction
                         -   ExpireObjectBulkSelectionAction
                         -   EditObjectTagsBulkSelectionAction
+                        -   GeneratePIMProductVariantsBulkSelectionAction
                         -   MoveObjectBulkSelectionAction
                         -   PermissionObjectBulkSelectionAction
                         -   ResetPermissionObjectBulkSelectionAction
                         -   RestoreObjectBulkSelectionAction
                         -   StatusObjectBulkSelectionAction
                         -   EditObjectCategoriesBulkSelectionAction
+                        -   SubscribeObjectBulkSelectionAction
+                        -   UnsubscribeObjectBulkSelectionAction
                         -   UpdateExpirationDateObjectBulkSelectionAction
                         -   UpdateObjectValuesBulkSelectionAction
                         -   UpdateReviewDateObjectBulkSelectionAction
@@ -231,6 +237,14 @@ components:
         ExpireObjectBulkSelectionAction:
             allOf:
                 -   $ref: "#/components/schemas/BulkAction"
+        GeneratePIMProductVariantsBulkSelectionAction:
+            allOf:
+                -   $ref: "#/components/schemas/BulkAction"
+                -   properties:
+                        objectFieldNames:
+                            items:
+                                type: string
+                            type: array
         GenericError:
             description:
                 https://www.schema.org/GenericError
@@ -309,6 +323,9 @@ components:
                 -   properties:
                         status:
                             type: string
+        SubscribeObjectBulkSelectionAction:
+            allOf:
+                -   $ref: "#/components/schemas/BulkAction"
         TaxonomyCategory:
             properties:
                 taxonomyCategoryId:
@@ -346,6 +363,9 @@ components:
                 taxonomyVocabularyId:
                     format: int64
                     type: integer
+        UnsubscribeObjectBulkSelectionAction:
+            allOf:
+                -   $ref: "#/components/schemas/BulkAction"
         UpdateExpirationDateObjectBulkSelectionAction:
             allOf:
                 -   $ref: "#/components/schemas/BulkAction"

@@ -37,6 +37,7 @@ import com.liferay.item.selector.criteria.image.criterion.ImageItemSelectorCrite
 import com.liferay.item.selector.criteria.info.item.criterion.InfoItemItemSelectorCriterion;
 import com.liferay.item.selector.criteria.url.criterion.URLItemSelectorCriterion;
 import com.liferay.item.selector.criteria.video.criterion.VideoItemSelectorCriterion;
+import com.liferay.launch.entry.permission.LaunchEntryPermission;
 import com.liferay.layout.admin.constants.LayoutAdminPortletKeys;
 import com.liferay.layout.admin.constants.LayoutScreenNavigationEntryConstants;
 import com.liferay.layout.content.page.editor.constants.ContentPageEditorPortletKeys;
@@ -80,7 +81,7 @@ import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.language.Language;
-import com.liferay.portal.kernel.license.util.LicenseManagerUtil;
+import com.liferay.portal.kernel.license.util.EntitlementManagerUtil;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.CompanyConstants;
@@ -179,6 +180,7 @@ public class ContentPageEditorDisplayContext {
 		InfoItemServiceRegistry infoItemServiceRegistry,
 		InfoSearchClassMapperRegistry infoSearchClassMapperRegistry,
 		ItemSelector itemSelector, JSONFactory jsonFactory, Language language,
+		LaunchEntryPermission launchEntryPermission,
 		LayoutLocalService layoutLocalService,
 		LayoutLockManager layoutLockManager,
 		LayoutPageTemplateEntryLocalService layoutPageTemplateEntryLocalService,
@@ -206,6 +208,7 @@ public class ContentPageEditorDisplayContext {
 		_itemSelector = itemSelector;
 		_jsonFactory = jsonFactory;
 		this.language = language;
+		_launchEntryPermission = launchEntryPermission;
 		_layoutLocalService = layoutLocalService;
 		this.layoutLockManager = layoutLockManager;
 		this.layoutPageTemplateEntryLocalService =
@@ -279,6 +282,8 @@ public class ContentPageEditorDisplayContext {
 				"addItemURL",
 				getFragmentEntryActionURL(
 					"/layout_content_page_editor/add_item")
+			).put(
+				"addLaunchEntryOptions", _getAddLaunchEntryOptions()
 			).put(
 				"addPortletURL",
 				getFragmentEntryActionURL(
@@ -425,7 +430,7 @@ public class ContentPageEditorDisplayContext {
 					"/fragment/import"
 				).buildString()
 			).put(
-				"freeTier", LicenseManagerUtil.isFreeTier()
+				"freeTier", EntitlementManagerUtil.isFreeTier()
 			).put(
 				"frontendTokens",
 				() -> {
@@ -641,13 +646,6 @@ public class ContentPageEditorDisplayContext {
 				}
 			).put(
 				"layoutItemSelectorURL", _getLayoutItemSelectorURL()
-			).put(
-				"layoutName",
-				() -> {
-					Layout layout = themeDisplay.getLayout();
-
-					return layout.getName(themeDisplay.getLocale());
-				}
 			).put(
 				"layoutType", String.valueOf(_getLayoutType())
 			).put(
@@ -1276,6 +1274,33 @@ public class ContentPageEditorDisplayContext {
 		return infoItemSelectorURL.toString();
 	}
 
+	private Map<String, Object> _getAddLaunchEntryOptions() {
+		Layout layout = themeDisplay.getLayout();
+
+		if ((layout.getLaunchSetId() != 0) ||
+			(_launchEntryPermission == null) ||
+			!_launchEntryPermission.hasAddPermission(
+				themeDisplay.getPermissionChecker())) {
+
+			return HashMapBuilder.<String, Object>put(
+				"enabled", false
+			).build();
+		}
+
+		return HashMapBuilder.<String, Object>put(
+			"enabled", true
+		).put(
+			"payload",
+			HashMapBuilder.<String, Object>put(
+				"className", Layout.class.getName()
+			).put(
+				"classPK", layout.getClassPK()
+			).put(
+				"classVersion", String.valueOf(layout.getPlid())
+			).build()
+		).build();
+	}
+
 	private String _getAssetCategoryTreeNodeItemSelectorURL() {
 		ItemSelectorCriterion itemSelectorCriterion =
 			new AssetCategoryTreeNodeItemSelectorCriterion();
@@ -1334,12 +1359,12 @@ public class ContentPageEditorDisplayContext {
 				QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
 		}
 		else if (FeatureFlagManagerUtil.isEnabled(
-					themeDisplay.getCompanyId(), "LPD-85746")) {
+					themeDisplay.getCompanyId(), "LPD-86903")) {
 
 			segmentsEntries = _segmentsEntryService.getSegmentsEntries(
 				stagingGroupHelper.getStagedPortletGroupId(
 					getGroupId(), SegmentsPortletKeys.SEGMENTS),
-				new String[] {SegmentsEntryConstants.SOURCE_AUDIENCE},
+				new String[] {SegmentsEntryConstants.SOURCE_AUDIENCES_ENTRY},
 				new int[] {
 					SegmentsEntryConstants.TYPE_BATCH,
 					SegmentsEntryConstants.TYPE_DEFAULT
@@ -2398,6 +2423,7 @@ public class ContentPageEditorDisplayContext {
 	private ItemSelectorCriterion _imageItemSelectorCriterion;
 	private final ItemSelector _itemSelector;
 	private final JSONFactory _jsonFactory;
+	private final LaunchEntryPermission _launchEntryPermission;
 	private final LayoutLocalService _layoutLocalService;
 	private final LayoutPageTemplateEntryService
 		_layoutPageTemplateEntryService;

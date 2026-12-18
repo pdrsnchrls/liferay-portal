@@ -7,10 +7,12 @@ package com.liferay.cdn.internal.provider;
 
 import com.liferay.cdn.configuration.CDNConfiguration;
 import com.liferay.cdn.provider.CDNProvider;
+import com.liferay.cdn.provider.CDNPurgeResponse;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.util.Http;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.URLCodec;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.security.key.secret.SecretResolverUtil;
 
@@ -51,12 +53,12 @@ public class FastlyCDNProvider extends BaseCDNProvider {
 	}
 
 	@Override
-	public int purgeAll(long companyId) throws Exception {
+	public CDNPurgeResponse purge(long companyId) throws Exception {
 		return purge(_getOptions(companyId, "/purge_all"));
 	}
 
 	@Override
-	public int purgeByCacheTags(
+	public CDNPurgeResponse purgeByCacheTags(
 			Collection<String> cacheTags, long companyId, boolean softPurge)
 		throws Exception {
 
@@ -92,7 +94,8 @@ public class FastlyCDNProvider extends BaseCDNProvider {
 
 		options.setLocation(
 			StringBundler.concat(
-				endpoint, "/service/", cdnConfiguration.serviceId(), path));
+				endpoint, "/service/",
+				URLCodec.encodeURL(cdnConfiguration.serviceId()), path));
 
 		options.setPost(true);
 

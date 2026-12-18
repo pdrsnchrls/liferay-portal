@@ -492,7 +492,7 @@ public class HookHotDeployListener
 		int y = languagePropertiesLocation.indexOf(".properties");
 
 		if ((x == -1) && (y != -1)) {
-			return new Locale(StringPool.BLANK);
+			return Locale.of(StringPool.BLANK);
 		}
 
 		Locale locale = null;
@@ -729,7 +729,8 @@ public class HookHotDeployListener
 			Class<?> clazz = portletClassLoader.loadClass(eventClassName);
 
 			SimpleAction simpleAction = new InvokerSimpleAction(
-				(SimpleAction)clazz.newInstance(), portletClassLoader);
+				(SimpleAction)ReflectionUtil.newInstance(clazz),
+				portletClassLoader);
 
 			CompanyLocalServiceUtil.forEachCompanyId(
 				companyId -> simpleAction.run(
@@ -739,7 +740,7 @@ public class HookHotDeployListener
 		if (_propsKeysEvents.contains(eventName)) {
 			Class<?> clazz = portletClassLoader.loadClass(eventClassName);
 
-			Action action = (Action)clazz.newInstance();
+			Action action = (Action)ReflectionUtil.newInstance(clazz);
 
 			action = new InvokerAction(action, portletClassLoader);
 
@@ -751,7 +752,8 @@ public class HookHotDeployListener
 		if (_propsKeysSessionEvents.contains(eventName)) {
 			Class<?> clazz = portletClassLoader.loadClass(eventClassName);
 
-			SessionAction sessionAction = (SessionAction)clazz.newInstance();
+			SessionAction sessionAction =
+				(SessionAction)ReflectionUtil.newInstance(clazz);
 
 			sessionAction = new InvokerSessionAction(
 				sessionAction, portletClassLoader);
@@ -2202,7 +2204,7 @@ public class HookHotDeployListener
 
 		private final Map<String, String[]> _pluginStringArrayMap =
 			new HashMap<>();
-		private String[] _portalStringArray;
+		private final String[] _portalStringArray;
 
 	}
 
@@ -2245,7 +2247,7 @@ public class HookHotDeployListener
 		}
 
 		private String[] _pluginStringArray;
-		private String[] _portalStringArray;
+		private final String[] _portalStringArray;
 		private String _servletContextName;
 
 	}

@@ -5,6 +5,7 @@
 
 package com.liferay.headless.admin.fragment.internal.dto.v1_0.converter;
 
+import com.liferay.exportimport.kernel.lar.ExportImportThreadLocal;
 import com.liferay.fragment.model.FragmentCollection;
 import com.liferay.fragment.model.FragmentEntry;
 import com.liferay.fragment.service.FragmentCollectionLocalService;
@@ -19,11 +20,11 @@ import com.liferay.headless.admin.fragment.dto.v1_0.FormFragment;
 import com.liferay.headless.admin.fragment.dto.v1_0.Fragment;
 import com.liferay.headless.admin.fragment.dto.v1_0.FragmentSet;
 import com.liferay.headless.admin.fragment.dto.v1_0.FragmentVersion;
-import com.liferay.headless.admin.fragment.internal.dto.v1_0.util.CreatorUtil;
 import com.liferay.headless.admin.fragment.internal.util.ConfigurationUtil;
 import com.liferay.headless.admin.fragment.internal.util.FieldTypeUtil;
 import com.liferay.headless.admin.site.dto.v1_0.FragmentConfigurationFieldValue;
 import com.liferay.headless.admin.site.dto.v1_0.util.ThumbnailURLReferenceUtil;
+import com.liferay.headless.delivery.dto.v1_0.util.CreatorUtil;
 import com.liferay.petra.function.UnsafeSupplierValue;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringBundler;
@@ -91,6 +92,16 @@ public class FragmentDTOConverter
 			fragmentEntry.getHeadId());
 	}
 
+	private boolean _isStagingPublication() {
+		if (ExportImportThreadLocal.isStagingInProcess() &&
+			!ExportImportThreadLocal.isInitialLayoutStagingInProcess()) {
+
+			return true;
+		}
+
+		return false;
+	}
+
 	private BasicFragment _toBasicFragment(
 		FragmentEntry fragmentEntry, List<FragmentVersion> fragmentVersions) {
 
@@ -103,7 +114,9 @@ public class FragmentDTOConverter
 			{
 				setCacheable(fragmentEntry::isCacheable);
 				setCreator(
-					() -> CreatorUtil.toCreator(fragmentEntry.getUserId()));
+					() -> CreatorUtil.toCreator(
+						fragmentEntry.getUserId(),
+						fragmentEntry.getUserName()));
 				setDateCreated(fragmentEntry::getCreateDate);
 				setDateModified(fragmentEntry::getModifiedDate);
 				setExternalReferenceCode(
@@ -154,7 +167,9 @@ public class FragmentDTOConverter
 			{
 				setCacheable(fragmentEntry::isCacheable);
 				setCreator(
-					() -> CreatorUtil.toCreator(fragmentEntry.getUserId()));
+					() -> CreatorUtil.toCreator(
+						fragmentEntry.getUserId(),
+						fragmentEntry.getUserName()));
 				setDateCreated(fragmentEntry::getCreateDate);
 				setDateModified(fragmentEntry::getModifiedDate);
 				setExternalReferenceCode(
@@ -225,19 +240,21 @@ public class FragmentDTOConverter
 					fragmentEntry, FragmentVersion.Status.APPROVED));
 		}
 
-		FragmentEntry draftFragmentEntry =
-			_fragmentEntryLocalService.fetchDraft(
-				fragmentEntry.getPrimaryKey());
+		if (!_isStagingPublication()) {
+			FragmentEntry draftFragmentEntry =
+				_fragmentEntryLocalService.fetchDraft(
+					fragmentEntry.getPrimaryKey());
 
-		if (draftFragmentEntry != null) {
-			fragmentVersions.add(
-				_toFragmentVersion(
-					draftFragmentEntry, FragmentVersion.Status.DRAFT));
-		}
-		else if (!fragmentEntry.isHead()) {
-			fragmentVersions.add(
-				_toFragmentVersion(
-					fragmentEntry, FragmentVersion.Status.DRAFT));
+			if (draftFragmentEntry != null) {
+				fragmentVersions.add(
+					_toFragmentVersion(
+						draftFragmentEntry, FragmentVersion.Status.DRAFT));
+			}
+			else if (!fragmentEntry.isHead()) {
+				fragmentVersions.add(
+					_toFragmentVersion(
+						fragmentEntry, FragmentVersion.Status.DRAFT));
+			}
 		}
 
 		if (fragmentEntry.isTypeInput()) {
@@ -260,7 +277,9 @@ public class FragmentDTOConverter
 					}
 				};
 
-			if (!fragmentEntry.isMarketplace()) {
+			if (ExportImportThreadLocal.isStagingInProcess() ||
+				!fragmentEntry.isMarketplace()) {
+
 				draftFragmentVersion.setConfiguration(
 					fragmentEntry::getConfiguration);
 				draftFragmentVersion.setCss(fragmentEntry::getCss);
@@ -278,7 +297,9 @@ public class FragmentDTOConverter
 				}
 			};
 
-		if (!fragmentEntry.isMarketplace()) {
+		if (ExportImportThreadLocal.isStagingInProcess() ||
+			!fragmentEntry.isMarketplace()) {
+
 			Configuration configuration = ConfigurationUtil.toConfiguration(
 				_fragmentConfigurationFieldValueDTOConverter, fragmentEntry);
 

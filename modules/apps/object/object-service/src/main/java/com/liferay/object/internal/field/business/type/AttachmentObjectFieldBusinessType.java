@@ -218,9 +218,9 @@ public class AttachmentObjectFieldBusinessType
 						dlFileEntryUnsafeSupplierValue));
 				setThumbnailURL(
 					() -> _toValue(
-						dlFileEntry -> _getThumbnailURL(
-							dlFileEntry, objectField),
-						dlFileEntryUnsafeSupplierValue));
+						liferayFileEntry -> _getThumbnailURL(
+							liferayFileEntry, objectField),
+						liferayFileEntryUnsafeSupplierValue));
 			}
 		};
 	}
@@ -254,19 +254,8 @@ public class AttachmentObjectFieldBusinessType
 			Map<String, Object> values)
 		throws PortalException {
 
-		Map<String, Object> localizedValues = super.getLocalizedValues(
-			groupId, objectField, userId, values);
-
-		if (localizedValues == null) {
-			return null;
-		}
-
-		for (Map.Entry<String, Object> entry : localizedValues.entrySet()) {
-			localizedValues.put(
-				entry.getKey(), _getFileEntryId(entry.getValue()));
-		}
-
-		return localizedValues;
+		return getLocalizedValues(
+			groupId, objectField, userId, values, this::_getFileEntryId);
 	}
 
 	@Override
@@ -745,14 +734,14 @@ public class AttachmentObjectFieldBusinessType
 	}
 
 	private String _getThumbnailURL(
-			DLFileEntry dlFileEntry, ObjectField objectField)
+			LiferayFileEntry liferayFileEntry, ObjectField objectField)
 		throws Exception {
 
 		return NestedFieldsSupplier.supply(
 			objectField.getName() + ".thumbnailURL",
 			fieldName -> {
 				String thumbnailURL = _dlURLHelper.getThumbnailSrc(
-					new LiferayFileEntry(dlFileEntry), null);
+					liferayFileEntry, null);
 
 				if (Validator.isNull(thumbnailURL)) {
 					return null;

@@ -36,8 +36,7 @@ import com.liferay.document.library.web.internal.helper.DLTrashHelper;
 import com.liferay.dynamic.data.mapping.kernel.DDMFormValues;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.storage.DDMStorageEngineManager;
-import com.liferay.dynamic.data.mapping.util.DDMBeanTranslator;
-import com.liferay.expando.kernel.model.ExpandoBridge;
+import com.liferay.dynamic.data.mapping.util.DDMBeanTranslatorUtil;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
@@ -1161,11 +1160,6 @@ public class DLWebDAVStorageImpl extends BaseWebDAVStorageImpl {
 			_assetTagLocalService.getTagNames(
 				className, fileEntry.getFileEntryId()));
 
-		ExpandoBridge expandoBridge = fileEntry.getExpandoBridge();
-
-		serviceContext.setExpandoBridgeAttributes(
-			expandoBridge.getAttributes(false));
-
 		DLFileEntry dlFileEntry = (DLFileEntry)fileEntry.getModel();
 
 		long fileEntryTypeId = dlFileEntry.getFileEntryTypeId();
@@ -1200,7 +1194,7 @@ public class DLWebDAVStorageImpl extends BaseWebDAVStorageImpl {
 			serviceContext.setAttribute(
 				DDMFormValues.class.getName() + StringPool.POUND +
 					ddmStructure.getStructureId(),
-				_ddmBeanTranslator.translate(
+				DDMBeanTranslatorUtil.translate(
 					_ddmStorageEngineManager.getDDMFormValues(
 						dlFileEntryMetadata.getDDMStorageId())));
 		}
@@ -1249,9 +1243,6 @@ public class DLWebDAVStorageImpl extends BaseWebDAVStorageImpl {
 
 	@Reference
 	private AssetTagLocalService _assetTagLocalService;
-
-	@Reference
-	private DDMBeanTranslator _ddmBeanTranslator;
 
 	@Reference
 	private DDMStorageEngineManager _ddmStorageEngineManager;

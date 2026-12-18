@@ -1,9 +1,9 @@
 import * as API from 'shared/api';
 import React, {useState} from 'react';
 import withPropertyGroups from '../WithPropertyGroups';
-import {act, fireEvent, render, screen} from '@testing-library/react';
-import {MemoryRouter} from 'react-router';
+import {fireEvent, render, screen} from '@testing-library/react';
 import {waitForLoadingToBeRemoved} from 'test/helpers';
+import {WorkspacePage} from 'test/mock-page-context';
 
 const TestComponent = ({propertyGroupsIList}) => (
 	<div>
@@ -68,7 +68,7 @@ describe('WithPropertyGroups', () => {
 			Promise.resolve({
 				items: [
 					{
-						context: 'organization',
+						context: 'account',
 						displayName: 'Account Value',
 						id: '123',
 						name: 'Account Value',
@@ -118,9 +118,7 @@ describe('WithPropertyGroups', () => {
 		const WrappedComponent = withPropertyGroups(TestComponent);
 
 		const {container} = render(
-			<MemoryRouter>
-				<WrappedComponent channelId='123' groupId='123' type='BATCH' />
-			</MemoryRouter>
+			<WorkspacePage><WrappedComponent channelId='123' groupId='123' type='BATCH' /></WorkspacePage>
 		);
 
 		jest.runAllTimers();
@@ -134,13 +132,7 @@ describe('WithPropertyGroups', () => {
 		const WrappedComponent = withPropertyGroups(TestComponent);
 
 		const {container} = render(
-			<MemoryRouter>
-				<WrappedComponent
-					channelId='123'
-					groupId='123'
-					type='REAL_TIME'
-				/>
-			</MemoryRouter>
+			<WorkspacePage><WrappedComponent channelId='123' groupId='123' type='REAL_TIME' /></WorkspacePage>
 		);
 
 		jest.runAllTimers();
@@ -149,6 +141,61 @@ describe('WithPropertyGroups', () => {
 
 		expect(screen.queryByText('Campaigns')).not.toBeInTheDocument();
 	});
+
+	it.each([
+		['ACCOUNT', 'Account-0: 2'],
+		['INDIVIDUAL', 'Account-0: 1'],
+	])(
+		'should only offer calculated account fields in account segments (%s)',
+		async (segmentCategory, accountPropertiesText) => {
+			const searchImplementation =
+				API.fieldMappings.search.getMockImplementation();
+
+			API.fieldMappings.search.mockImplementation(({context}) => {
+				if (context === 'account') {
+					return Promise.resolve({
+						items: [
+							{
+								context: 'account',
+								displayName: 'Account Name',
+								id: 'accountName',
+								name: 'accountName',
+								ownerType: 'account',
+								rawType: 'Text',
+								type: 'Text'
+							},
+							{
+								context: 'g2',
+								displayName: 'G2 Intent Score',
+								id: 'g2/intentScore',
+								name: 'g2/intentScore',
+								ownerType: 'account',
+								rawType: 'Number',
+								type: 'Number'
+							}
+						],
+						total: 2
+					});
+				}
+
+				return Promise.resolve({items: [], total: 0});
+			});
+
+			const WrappedComponent = withPropertyGroups(TestComponent);
+
+			const {container} = render(
+				<WorkspacePage><WrappedComponent channelId='123' groupId='123' segmentCategory={segmentCategory} type='BATCH' /></WorkspacePage>
+			);
+
+			jest.runAllTimers();
+
+			await waitForLoadingToBeRemoved(container);
+
+			expect(screen.getByText(accountPropertiesText)).toBeInTheDocument();
+
+			API.fieldMappings.search.mockImplementation(searchImplementation);
+		}
+	);
 
 	// The editor is composed onto this HOC, and a remount here takes its
 	// `useBlocker` registration with it, so React Router drops a blocked
@@ -190,12 +237,10 @@ describe('WithPropertyGroups', () => {
 		};
 
 		render(
-			<MemoryRouter>
-				<Ancestor />
-			</MemoryRouter>
+			<WorkspacePage><Ancestor /></WorkspacePage>
 		);
 
-		await act(async () => {});
+		await screen.findByLabelText('draft');
 
 		const requestCount = API.fieldMappings.search.mock.calls.length;
 
@@ -226,16 +271,14 @@ describe('WithPropertyGroups', () => {
 			const WrappedComponent = withPropertyGroups(TestComponent);
 
 			const {container} = render(
-				<MemoryRouter>
-					<WrappedComponent
-						channelId='123'
-						groupId='123'
-						type='BATCH'
-					/>
-				</MemoryRouter>
+				<WorkspacePage><WrappedComponent
+					channelId='123'
+					groupId='123'
+					type='BATCH'
+				/></WorkspacePage>
 			);
 
-			await act(async () => {});
+			await screen.findByRole('heading', {name: '404'});
 
 			expect(container.querySelector('.error-page-root')).toBeTruthy();
 		});

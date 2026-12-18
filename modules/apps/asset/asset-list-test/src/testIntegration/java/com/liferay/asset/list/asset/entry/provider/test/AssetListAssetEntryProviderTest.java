@@ -39,7 +39,6 @@ import com.liferay.depot.service.DepotEntryLocalService;
 import com.liferay.document.library.kernel.model.DLFileEntry;
 import com.liferay.document.library.kernel.model.DLFileEntryTypeConstants;
 import com.liferay.document.library.test.util.DLAppTestUtil;
-import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.info.pagination.InfoPage;
 import com.liferay.journal.constants.JournalArticleConstants;
 import com.liferay.journal.constants.JournalFolderConstants;
@@ -60,12 +59,9 @@ import com.liferay.portal.kernel.search.IndexSearcherHelperUtil;
 import com.liferay.portal.kernel.search.SearchContext;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
-import com.liferay.portal.kernel.service.UserGroupLocalService;
-import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
-import com.liferay.portal.kernel.test.rule.SynchronousDestinationTestRule;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -116,8 +112,7 @@ public class AssetListAssetEntryProviderTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
 			new LiferayIntegrationTestRule(),
-			PermissionCheckerMethodTestRule.INSTANCE,
-			SynchronousDestinationTestRule.INSTANCE);
+			PermissionCheckerMethodTestRule.INSTANCE);
 
 	@Before
 	public void setUp() throws Exception {
@@ -502,6 +497,7 @@ public class AssetListAssetEntryProviderTest {
 	@TestInfo("LPD-89770")
 	public void testGetAssetEntryQuery() throws Exception {
 		_depotEntry = _depotEntryLocalService.addDepotEntry(
+			TestPropsValues.getUserId(),
 			HashMapBuilder.put(
 				LocaleUtil.getDefault(), RandomTestUtil.randomString()
 			).build(),
@@ -568,7 +564,7 @@ public class AssetListAssetEntryProviderTest {
 
 		_assetListEntryAudienceEntryRelLocalService.
 			addAssetListEntryAudienceEntryRel(
-				TestPropsValues.getUserId(), _group.getGroupId(),
+				TestPropsValues.getUserId(), _group.getGroupId(), true,
 				assetListEntry.getAssetListEntryId(), audienceEntryERC1, 0,
 				_getTypeSettings(keyword2), _serviceContext);
 
@@ -578,7 +574,7 @@ public class AssetListAssetEntryProviderTest {
 
 		_assetListEntryAudienceEntryRelLocalService.
 			addAssetListEntryAudienceEntryRel(
-				TestPropsValues.getUserId(), _group.getGroupId(),
+				TestPropsValues.getUserId(), _group.getGroupId(), true,
 				assetListEntry.getAssetListEntryId(), audienceEntryERC2, 1,
 				_getTypeSettings(RandomTestUtil.randomString()),
 				_serviceContext);
@@ -1404,7 +1400,7 @@ public class AssetListAssetEntryProviderTest {
 
 		_assetListEntryAudienceEntryRelLocalService.
 			addAssetListEntryAudienceEntryRel(
-				TestPropsValues.getUserId(), _group.getGroupId(),
+				TestPropsValues.getUserId(), _group.getGroupId(), true,
 				assetListEntry.getAssetListEntryId(), audienceEntryERC1, 0,
 				_getTypeSettings(
 					AssetListTestUtil.getFilterJSONObject(
@@ -1418,7 +1414,7 @@ public class AssetListAssetEntryProviderTest {
 
 		_assetListEntryAudienceEntryRelLocalService.
 			addAssetListEntryAudienceEntryRel(
-				TestPropsValues.getUserId(), _group.getGroupId(),
+				TestPropsValues.getUserId(), _group.getGroupId(), true,
 				assetListEntry.getAssetListEntryId(), audienceEntryERC2, 1,
 				_getTypeSettings(
 					AssetListTestUtil.getFilterJSONObject(
@@ -2136,7 +2132,7 @@ public class AssetListAssetEntryProviderTest {
 
 		_assetListEntryAudienceEntryRelLocalService.
 			addAssetListEntryAudienceEntryRel(
-				TestPropsValues.getUserId(), _group.getGroupId(),
+				TestPropsValues.getUserId(), _group.getGroupId(), true,
 				assetListEntry.getAssetListEntryId(), audienceEntryERC1, 0,
 				null, _serviceContext);
 
@@ -2156,7 +2152,7 @@ public class AssetListAssetEntryProviderTest {
 
 		_assetListEntryAudienceEntryRelLocalService.
 			addAssetListEntryAudienceEntryRel(
-				TestPropsValues.getUserId(), _group.getGroupId(),
+				TestPropsValues.getUserId(), _group.getGroupId(), true,
 				assetListEntry.getAssetListEntryId(), audienceEntryERC2, 1,
 				null, _serviceContext);
 
@@ -2480,6 +2476,7 @@ public class AssetListAssetEntryProviderTest {
 
 	private DepotEntry _addDepotEntry() throws Exception {
 		return _depotEntryLocalService.addDepotEntry(
+			TestPropsValues.getUserId(),
 			HashMapBuilder.put(
 				LocaleUtil.getDefault(), RandomTestUtil.randomString()
 			).build(),
@@ -2820,9 +2817,6 @@ public class AssetListAssetEntryProviderTest {
 	@Inject
 	private DataDefinitionResource.Factory _dataDefinitionResourceFactory;
 
-	@Inject
-	private DDMStructureLocalService _ddmStructureLocalService;
-
 	@DeleteAfterTestRun
 	private DepotEntry _depotEntry;
 
@@ -2845,11 +2839,5 @@ public class AssetListAssetEntryProviderTest {
 	private SegmentsCriteriaContributor _segmentsCriteriaContributor;
 
 	private ServiceContext _serviceContext;
-
-	@Inject
-	private UserGroupLocalService _userGroupLocalService;
-
-	@Inject
-	private UserLocalService _userLocalService;
 
 }

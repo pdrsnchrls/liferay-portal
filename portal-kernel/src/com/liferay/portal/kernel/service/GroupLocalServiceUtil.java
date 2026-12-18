@@ -2439,6 +2439,12 @@ public class GroupLocalServiceUtil {
 			userId, group, assetCategoryIds, assetTagNames);
 	}
 
+	public static Group updateFriendlyURL(Group group, String friendlyURL)
+		throws PortalException {
+
+		return getService().updateFriendlyURL(group, friendlyURL);
+	}
+
 	/**
 	 * Updates the group's friendly URL.
 	 *
@@ -2466,6 +2472,21 @@ public class GroupLocalServiceUtil {
 	 */
 	public static Group updateGroup(Group group) {
 		return getService().updateGroup(group);
+	}
+
+	/**
+	 * Updates the group's type settings.
+	 *
+	 * @param group the group
+	 * @param typeSettings the group's new type settings (optionally
+	 <code>null</code>)
+	 * @return the group
+	 * @throws PortalException if a portal exception occurred
+	 */
+	public static Group updateGroup(Group group, String typeSettings)
+		throws PortalException {
+
+		return getService().updateGroup(group, typeSettings);
 	}
 
 	public static Group updateGroup(
@@ -2535,4 +2556,4 @@ public class GroupLocalServiceUtil {
 	private static volatile GroupLocalService _service;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-384579219
+// LIFERAY-SERVICE-BUILDER-HASH:1758273617

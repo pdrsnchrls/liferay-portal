@@ -12,7 +12,6 @@ import com.liferay.blogs.linkback.LinkbackConsumer;
 import com.liferay.blogs.model.BlogsEntry;
 import com.liferay.blogs.web.internal.trackback.Trackback;
 import com.liferay.petra.string.StringBundler;
-import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.comment.CommentManager;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
@@ -29,6 +28,7 @@ import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.Portal;
+import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.util.WebKeys;
 
@@ -38,6 +38,8 @@ import jakarta.portlet.PortletPreferences;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
+import java.nio.charset.StandardCharsets;
 
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -193,7 +195,7 @@ public class TrackbackMVCActionCommand extends BaseMVCActionCommand {
 
 		ServletResponseUtil.sendFile(
 			httpServletRequest, httpServletResponse, null,
-			s.getBytes(StringPool.UTF8), ContentTypes.TEXT_XML_UTF8);
+			s.getBytes(StandardCharsets.UTF_8), ContentTypes.TEXT_XML_UTF8);
 	}
 
 	private void _sendSuccess(
@@ -227,7 +229,9 @@ public class TrackbackMVCActionCommand extends BaseMVCActionCommand {
 	private void _validate(BlogsEntry entry)
 		throws TrackbackValidationException {
 
-		if (!entry.isAllowTrackbacks()) {
+		if (!PropsValues.BLOGS_TRACKBACK_ENABLED ||
+			!entry.isAllowTrackbacks()) {
+
 			throw new TrackbackValidationException(
 				"Trackbacks are not enabled");
 		}
